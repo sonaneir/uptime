@@ -1,0 +1,21 @@
+# Local-only files
+.private/
+CLAUDE.local.md
+practice/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build and test output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
