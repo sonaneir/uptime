@@ -11,10 +11,22 @@ NATS JetStream, Helm and OpenTofu.
 
 Check tool versions against the official documentation before adding or upgrading them.
 
-## Status
+## Structure
 
-The project is at the design stage: there is no application code yet.
-Add the directory structure and build commands to this file when they exist.
+- `cmd/uptime` - entry point
+- `internal/monitor` - core types; imports no other internal package
+- `internal/config` - settings and the monitors file
+- `internal/checker`, `internal/scheduler`, `internal/worker` - running checks
+- `internal/incident`, `internal/notify` - incidents and alerts
+- `internal/storage` - PostgreSQL access; all SQL lives here
+- `internal/httpserver` - HTTP endpoints
+- `docs/adr` - architecture decisions
+
+## Commands
+
+- `go build ./...`
+- `go test -race ./...`
+- `golangci-lint run ./...`
 
 ## Workflow
 
