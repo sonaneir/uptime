@@ -1,0 +1,10 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - noctx
+formatters:
+  enable:
+    - goimports
