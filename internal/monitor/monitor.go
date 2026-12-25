@@ -34,6 +34,7 @@ type Monitor struct {
 	FailureThreshold  int
 	RecoveryThreshold int
 	ExpectedStatus    int // HTTP only; 0 means 200
+	CertExpiryDays    int // TLS only: fail when fewer days are left; 0 means 14
 }
 
 // CheckResult is the outcome of one check. Reason is empty on success.
@@ -79,6 +80,10 @@ func (m Monitor) Validate() error {
 
 	if m.RecoveryThreshold < 1 {
 		return errors.New("recovery threshold must be at least 1")
+	}
+
+	if m.CertExpiryDays < 0 {
+		return errors.New("certificate expiry days must not be negative")
 	}
 
 	return nil
