@@ -6,13 +6,16 @@ import (
 	"time"
 )
 
+// Validation errors that callers can tell apart with errors.Is.
 var (
 	ErrUnknownType    = errors.New("unknown monitor type")
 	ErrTimeoutTooLong = errors.New("timeout must be shorter than interval")
 )
 
+// Type is the kind of check a monitor runs.
 type Type string
 
+// Supported monitor types.
 const (
 	TypeHTTP Type = "http"
 	TypeTCP  Type = "tcp"
@@ -20,6 +23,7 @@ const (
 	TypeTLS  Type = "tls"
 )
 
+// Monitor describes one target and how to check it.
 type Monitor struct {
 	ID                int64
 	Name              string
@@ -29,9 +33,10 @@ type Monitor struct {
 	Timeout           time.Duration
 	FailureThreshold  int
 	RecoveryThreshold int
-	ExpectedStatus    int
+	ExpectedStatus    int // HTTP only; 0 means 200
 }
 
+// CheckResult is the outcome of one check. Reason is empty on success.
 type CheckResult struct {
 	MonitorID int64
 	CheckedAt time.Time
@@ -40,13 +45,14 @@ type CheckResult struct {
 	Reason    string
 }
 
+// Validate returns an error for the first invalid field.
 func (m Monitor) Validate() error {
 	if m.Name == "" {
-		return errors.New("empty name field")
+		return errors.New("name must not be empty")
 	}
 
 	if m.Target == "" {
-		return errors.New("empty target field")
+		return errors.New("target must not be empty")
 	}
 
 	switch m.Type {

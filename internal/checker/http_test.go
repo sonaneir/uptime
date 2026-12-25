@@ -9,7 +9,7 @@ import (
 	"github.com/sonaneir/uptime/internal/monitor"
 )
 
-func HTTPCheckerStatus(t *testing.T) {
+func TestHTTPCheckerStatus(t *testing.T) {
 	tests := []struct {
 		name        string
 		status      int
@@ -31,7 +31,7 @@ func HTTPCheckerStatus(t *testing.T) {
 		{
 			name:        "no content status",
 			status:      http.StatusNoContent,
-			expected:    204,
+			expected:    http.StatusNoContent,
 			wantSuccess: true,
 		},
 	}
@@ -58,7 +58,7 @@ func HTTPCheckerStatus(t *testing.T) {
 	}
 }
 
-func HTTPCheckerTimeout(t *testing.T) {
+func TestHTTPCheckerTimeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
@@ -72,10 +72,10 @@ func HTTPCheckerTimeout(t *testing.T) {
 	result := NewHTTPChecker().Check(t.Context(), m)
 
 	if result.Success {
-		t.Errorf("Success = %t, want %t", result.Success, false)
+		t.Error("Success = true, want false")
 	}
 
-	if result.Reason != "no response within 50ms" {
-		t.Errorf("Reason = %s, want %s", result.Reason, "no response within 50ms")
+	if want := "no response within 50ms"; result.Reason != want {
+		t.Errorf("Reason = %q, want %q", result.Reason, want)
 	}
 }

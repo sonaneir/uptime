@@ -5,6 +5,7 @@ import (
 	"net/http"
 )
 
+// NewHandler returns the routes of the service.
 func NewHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handleHealth)
