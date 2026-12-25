@@ -88,6 +88,10 @@ func TestValidateRejectsInvalidFields(t *testing.T) {
 			name:   "invalid recovery threshold field",
 			change: func(m *Monitor) { m.RecoveryThreshold = 0 },
 		},
+		{
+			name:   "negative certificate expiry days",
+			change: func(m *Monitor) { m.CertExpiryDays = -1 },
+		},
 	}
 
 	for _, tt := range tests {
