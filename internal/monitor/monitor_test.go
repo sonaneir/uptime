@@ -10,9 +10,9 @@ func validMonitor() Monitor {
 	return Monitor{
 		Name:              "YouTube",
 		Type:              TypeHTTP,
-		Target:            "youtube.com",
-		Interval:          time.Second * 60,
-		Timeout:           time.Second * 10,
+		Target:            "https://youtube.com",
+		Interval:          60 * time.Second,
+		Timeout:           10 * time.Second,
 		FailureThreshold:  3,
 		RecoveryThreshold: 2,
 	}
@@ -36,7 +36,7 @@ func TestValidate(t *testing.T) {
 		},
 		{
 			name:    "timeout is longer than the interval",
-			change:  func(m *Monitor) { m.Timeout = time.Second * 90 },
+			change:  func(m *Monitor) { m.Timeout = 90 * time.Second },
 			wantErr: ErrTimeoutTooLong,
 		},
 		{
@@ -96,7 +96,7 @@ func TestValidateRejectsInvalidFields(t *testing.T) {
 			tt.change(&m)
 
 			if err := m.Validate(); err == nil {
-				t.Errorf("Validate() error = nil, want an error")
+				t.Error("Validate() error = nil, want an error")
 			}
 		})
 	}

@@ -11,14 +11,17 @@ import (
 	"github.com/sonaneir/uptime/internal/monitor"
 )
 
+// HTTPChecker checks a target with an HTTP GET request.
 type HTTPChecker struct {
 	client *http.Client
 }
 
+// NewHTTPChecker returns a checker that reuses connections between checks.
 func NewHTTPChecker() *HTTPChecker {
 	return &HTTPChecker{client: &http.Client{}}
 }
 
+// Check requests the monitor target and compares the response status with the expected one.
 func (c *HTTPChecker) Check(ctx context.Context, m monitor.Monitor) monitor.CheckResult {
 	start := time.Now()
 	reason := c.request(ctx, m)
@@ -32,6 +35,7 @@ func (c *HTTPChecker) Check(ctx context.Context, m monitor.Monitor) monitor.Chec
 	}
 }
 
+// request returns the reason of a failure, or an empty string on success.
 func (c *HTTPChecker) request(ctx context.Context, m monitor.Monitor) string {
 	ctx, cancel := context.WithTimeout(ctx, m.Timeout)
 	defer cancel()
@@ -57,7 +61,6 @@ func (c *HTTPChecker) request(ctx context.Context, m monitor.Monitor) string {
 	defer func() { _ = resp.Body.Close() }()
 
 	want := m.ExpectedStatus
-
 	if want == 0 {
 		want = http.StatusOK
 	}

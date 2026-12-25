@@ -12,15 +12,15 @@ func TestHealth(t *testing.T) {
 
 	NewHandler().ServeHTTP(rec, req)
 
-	if got := rec.Header().Get("Content-Type"); got != "application/json" {
-		t.Errorf("header = %s, want %s", got, "application/json")
-	}
-
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 
-	if got := rec.Body.String(); got != `{"status":"ok"}` {
-		t.Errorf("body = %q, want %q", got, `{"status":"ok"}`)
+	if got, want := rec.Header().Get("Content-Type"), "application/json"; got != want {
+		t.Errorf("Content-Type = %q, want %q", got, want)
+	}
+
+	if got, want := rec.Body.String(), `{"status":"ok"}`; got != want {
+		t.Errorf("body = %q, want %q", got, want)
 	}
 }
