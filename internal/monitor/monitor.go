@@ -29,6 +29,7 @@ type Monitor struct {
 	Timeout           time.Duration
 	FailureThreshold  int
 	RecoveryThreshold int
+	ExpectedStatus    int
 }
 
 type CheckResult struct {
