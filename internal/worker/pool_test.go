@@ -10,6 +10,7 @@ import (
 	"github.com/sonaneir/uptime/internal/monitor"
 )
 
+// fakeChecker succeeds after one second, or panics if the monitor is named "panic".
 type fakeChecker struct{}
 
 func (fakeChecker) Check(_ context.Context, m monitor.Monitor) monitor.CheckResult {
@@ -33,20 +34,20 @@ func TestPoolLimit(t *testing.T) {
 		close(jobs)
 
 		start := time.Now()
-
 		pool.Run(t.Context(), jobs, results)
 
-		if time.Since(start) != 3*time.Second {
-			t.Errorf("time since start = %s, expected time = %s", time.Since(start), 3*time.Second)
+		// 6 checks of one second on 2 workers.
+		if got, want := time.Since(start), 3*time.Second; got != want {
+			t.Errorf("duration = %s, want %s", got, want)
 		}
 
-		if len(results) != 6 {
-			t.Errorf("amount of results = %d, expected results = %d", len(results), 6)
+		if got, want := len(results), 6; got != want {
+			t.Errorf("results = %d, want %d", got, want)
 		}
 	})
 }
 
-func TestPoolFailure(t *testing.T) {
+func TestPoolFailures(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		pool := New(1, map[monitor.Type]checker.Checker{monitor.TypeHTTP: fakeChecker{}})
 		jobs := make(chan monitor.Monitor, 3)
@@ -63,11 +64,11 @@ func TestPoolFailure(t *testing.T) {
 			result := <-results
 
 			if result.Reason != want {
-				t.Errorf("Reason = %q, expected reason = %q", result.Reason, want)
+				t.Errorf("Reason = %q, want %q", result.Reason, want)
 			}
 
-			if result.Success != (want == "") {
-				t.Errorf("Success = %t, expected = %t", result.Success, want == "")
+			if wantSuccess := want == ""; result.Success != wantSuccess {
+				t.Errorf("Success = %t, want %t", result.Success, wantSuccess)
 			}
 		}
 	})

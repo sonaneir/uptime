@@ -10,33 +10,23 @@ import (
 )
 
 func TestRunOrder(t *testing.T) {
-	slow := monitor.Monitor{
-		Name:     "slow",
-		Interval: 25 * time.Second,
+	monitors := []monitor.Monitor{
+		{Name: "slow", Interval: 25 * time.Second},
+		{Name: "fast", Interval: 10 * time.Second},
 	}
-
-	fast := monitor.Monitor{
-		Name:     "fast",
-		Interval: 10 * time.Second,
-	}
-
-	monitors := []monitor.Monitor{slow, fast}
 
 	synctest.Test(t, func(t *testing.T) {
 		jobs := make(chan monitor.Monitor)
-
 		go New(monitors, jobs).Run(t.Context())
 
+		// Both monitors are due at the start, in any order.
 		<-jobs
 		<-jobs
 
-		consequence := []string{"fast", "fast", "slow", "fast"}
-
-		for _, want := range consequence {
-			got := (<-jobs).Name
-
-			if got != want {
-				t.Errorf("got: %q, want: %q", got, want)
+		// Then at 10, 20, 25 and 30 seconds.
+		for _, want := range []string{"fast", "fast", "slow", "fast"} {
+			if got := (<-jobs).Name; got != want {
+				t.Errorf("name = %q, want %q", got, want)
 			}
 		}
 	})
@@ -47,16 +37,14 @@ func TestRunStops(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		jobs := make(chan monitor.Monitor)
 		done := make(chan struct{})
-		dummy := monitor.Monitor{
-			Name:     "dummy",
-			Interval: 17 * time.Second,
-		}
+		monitors := []monitor.Monitor{{Name: "site", Interval: time.Minute}}
 
 		go func() {
-			New([]monitor.Monitor{dummy}, jobs).Run(ctx)
+			New(monitors, jobs).Run(ctx)
 			close(done)
 		}()
 
+		// Nobody reads jobs, so the scheduler is blocked on sending.
 		synctest.Wait()
 		cancel()
 		<-done
