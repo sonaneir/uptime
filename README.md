@@ -61,6 +61,43 @@ After changing `monitors.yaml`, run `docker compose restart uptime`.
 Create a bot with [@BotFather](https://t.me/BotFather), press **Start** in the chat with it, and put the bot token
 and your chat ID into `.env`. Without them the service works, but sends no alerts.
 
+## Run on a server
+
+Every change in `main` is published as `ghcr.io/sonaneir/uptime` for amd64 and arm64, so a small server
+does not have to build anything. You need Docker with Compose and Git.
+
+1. Get the project and create `.env` and `monitors.yaml` as in the quick start:
+
+   ```bash
+   git clone https://github.com/sonaneir/uptime.git
+   cd uptime
+   ```
+
+2. Download the images and start:
+
+   ```bash
+   docker compose pull
+   docker compose up -d --no-build
+   ```
+
+The containers start again after a reboot. PostgreSQL has no published port, and the HTTP port listens
+only on `127.0.0.1`, so neither can be reached from the internet.
+
+### Update
+
+```bash
+git pull
+docker compose pull
+docker compose up -d --no-build
+```
+
+Database migrations run at startup. To run a certain version, set `UPTIME_VERSION` in `.env` to a full commit SHA
+from `main` and repeat the last two commands. Going back does not undo migrations, so save the database first:
+
+```bash
+docker compose exec -T db pg_dump -U uptime uptime > backup.sql
+```
+
 ## Monitors
 
 ```yaml
