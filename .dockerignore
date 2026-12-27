@@ -1,0 +1,9 @@
+.git
+.github
+.private
+practice
+docs
+.env
+.env.*
+monitors.yaml
+*.md
