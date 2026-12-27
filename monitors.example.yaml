@@ -5,9 +5,9 @@ monitors:
     type: http
     target: https://example.com
 
-  - name: Database port
+  - name: HTTPS port
     type: tcp
-    target: db.example.com:5432
+    target: example.com:443
     interval: 30s
 
   - name: DNS record
