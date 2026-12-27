@@ -26,8 +26,9 @@ services:
     logging: *logging
 
   uptime:
+    # A server pulls this image, `docker compose up --build` builds it from the source.
+    image: ghcr.io/sonaneir/uptime:${UPTIME_VERSION:-latest}
     build: .
-    image: uptime
     restart: unless-stopped
     depends_on:
       db:
