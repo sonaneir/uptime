@@ -1,0 +1,125 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/sonaneir/uptime/internal/monitor"
+)
+
+func TestLoadDefaults(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, Config{
+		DatabaseURL:  "postgres://localhost/uptime",
+		MonitorsFile: "monitors.yaml",
+		HTTPAddr:     ":8080",
+		Workers:      10,
+	}, cfg)
+}
+
+func TestLoadOverrides(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+	t.Setenv("UPTIME_MONITORS_FILE", "/etc/uptime/monitors.yaml")
+	t.Setenv("UPTIME_HTTP_ADDR", ":9000")
+	t.Setenv("UPTIME_WORKERS", "25")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, Config{
+		DatabaseURL:  "postgres://localhost/uptime",
+		MonitorsFile: "/etc/uptime/monitors.yaml",
+		HTTPAddr:     ":9000",
+		Workers:      25,
+	}, cfg)
+}
+
+func TestLoadInvalid(t *testing.T) {
+	tests := []struct {
+		name, databaseURL, workers, wantErr string
+	}{
+		{"no database", "", "10", "UPTIME_DATABASE_URL"},
+		{"no workers", "postgres://localhost/uptime", "0", "UPTIME_WORKERS"},
+		{"workers is not a number", "postgres://localhost/uptime", "many", "workers"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("UPTIME_DATABASE_URL", tt.databaseURL)
+			t.Setenv("UPTIME_WORKERS", tt.workers)
+
+			_, err := Load()
+			require.ErrorContains(t, err, tt.wantErr)
+			t.Log(err)
+		})
+	}
+}
+
+func TestLoadMonitors(t *testing.T) {
+	monitors, err := LoadMonitors("../../monitors.example.yaml")
+	require.NoError(t, err)
+	require.Len(t, monitors, 4)
+
+	assert.Equal(t, monitor.Monitor{
+		Name:              "Website",
+		Type:              monitor.TypeHTTP,
+		Target:            "https://example.com",
+		Interval:          time.Minute,
+		Timeout:           10 * time.Second,
+		FailureThreshold:  3,
+		RecoveryThreshold: 2,
+	}, monitors[0], "omitted fields must get defaults")
+
+	assert.Equal(t, monitor.Monitor{
+		Name:              "Certificate",
+		Type:              monitor.TypeTLS,
+		Target:            "example.com:443",
+		Interval:          12 * time.Hour,
+		Timeout:           5 * time.Second,
+		FailureThreshold:  1,
+		RecoveryThreshold: 1,
+		CertExpiryDays:    21,
+	}, monitors[3])
+}
+
+func TestLoadMonitorsInvalid(t *testing.T) {
+	const site = "monitors:\n  - {name: Site, type: http, target: 'https://example.com'"
+
+	tests := []struct {
+		name, content string
+		wantErr       []string
+	}{
+		{"broken YAML", "monitors: [", []string{"read monitors file"}},
+		{"empty list", "monitors: []", []string{"no monitors"}},
+		{"unknown field", site + ", intervall: 30s}", []string{"monitors[0]", "intervall"}},
+		{"interval without a unit", site + ", interval: 60}", []string{`"Site"`, "interval", "missing unit"}},
+		{"invalid target", "monitors:\n  - {name: DB, type: tcp, target: db}", []string{`"DB"`, "target"}},
+		{"no name", "monitors:\n  - {type: dns, target: example.com}", []string{"#1", "name"}},
+		{"duplicate name", site + "}\n  - {name: Site, type: dns, target: example.com}", []string{"#2", `"Site"`, "name"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "monitors.yaml")
+			require.NoError(t, os.WriteFile(path, []byte(tt.content), 0o600))
+
+			_, err := LoadMonitors(path)
+			for _, want := range tt.wantErr {
+				require.ErrorContains(t, err, want)
+			}
+			t.Log(err)
+		})
+	}
+}
+
+func TestLoadMonitorsNoFile(t *testing.T) {
+	_, err := LoadMonitors(filepath.Join(t.TempDir(), "monitors.yaml"))
+	assert.ErrorIs(t, err, os.ErrNotExist)
+}

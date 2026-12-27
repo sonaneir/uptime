@@ -1,0 +1,24 @@
+# Copy this file to monitors.yaml and list your own targets.
+# Defaults: interval 60s, timeout 10s, failure_threshold 3, recovery_threshold 2.
+monitors:
+  - name: Website
+    type: http
+    target: https://example.com
+
+  - name: Database port
+    type: tcp
+    target: db.example.com:5432
+    interval: 30s
+
+  - name: DNS record
+    type: dns
+    target: example.com
+
+  - name: Certificate
+    type: tls
+    target: example.com:443
+    interval: 12h
+    timeout: 5s
+    failure_threshold: 1
+    recovery_threshold: 1
+    cert_expiry_days: 21
