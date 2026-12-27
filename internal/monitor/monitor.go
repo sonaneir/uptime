@@ -62,6 +62,10 @@ func (m Monitor) Validate() error {
 		return fmt.Errorf("type %q: %w", m.Type, ErrUnknownType)
 	}
 
+	if err := validateTarget(m.Type, m.Target); err != nil {
+		return fmt.Errorf("target %q: %w", m.Target, err)
+	}
+
 	if m.Interval <= 0 {
 		return errors.New("interval must be positive")
 	}
