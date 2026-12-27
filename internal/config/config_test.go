@@ -30,6 +30,8 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("UPTIME_MONITORS_FILE", "/etc/uptime/monitors.yaml")
 	t.Setenv("UPTIME_HTTP_ADDR", ":9000")
 	t.Setenv("UPTIME_WORKERS", "25")
+	t.Setenv("UPTIME_TELEGRAM_TOKEN", "123:abc")
+	t.Setenv("UPTIME_TELEGRAM_CHAT_ID", "-42")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -38,6 +40,9 @@ func TestLoadOverrides(t *testing.T) {
 		MonitorsFile: "/etc/uptime/monitors.yaml",
 		HTTPAddr:     ":9000",
 		Workers:      25,
+
+		TelegramToken:  "123:abc",
+		TelegramChatID: "-42",
 	}, cfg)
 }
 
@@ -60,6 +65,15 @@ func TestLoadInvalid(t *testing.T) {
 			t.Log(err)
 		})
 	}
+}
+
+func TestLoadTelegramWithoutChat(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+	t.Setenv("UPTIME_TELEGRAM_TOKEN", "123:abc")
+
+	_, err := Load()
+	require.ErrorContains(t, err, "UPTIME_TELEGRAM_CHAT_ID")
+	assert.NotContains(t, err.Error(), "123:abc")
 }
 
 func TestLoadMonitors(t *testing.T) {
