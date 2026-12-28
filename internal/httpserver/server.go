@@ -16,6 +16,7 @@ type Store interface {
 	TokenChecker
 	MonitorStore
 	HistoryStore
+	MaintenanceStore
 }
 
 // NewHandler returns the routes of the service. It calls changed after every change of the monitors.
@@ -35,6 +36,7 @@ func NewHandler(store Store, changed func()) http.Handler {
 
 	monitors := monitorsHandler{store: store, changed: changed}
 	history := historyHandler{store: store}
+	maintenance := maintenanceHandler{store: store}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(requireToken(store))
@@ -50,6 +52,7 @@ func NewHandler(store Store, changed func()) http.Handler {
 		})
 
 		r.Get("/incidents", history.incidents)
+		r.Post("/maintenance-windows", maintenance.create)
 	})
 
 	return r
