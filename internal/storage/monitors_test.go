@@ -69,3 +69,25 @@ func TestMonitors(t *testing.T) {
 	want.Name = "free"
 	assert.ErrorIs(t, store.UpdateMonitor(t.Context(), want), ErrMonitorNotFound)
 }
+
+func TestDeleteMonitorWithHistory(t *testing.T) {
+	store := newStore(t)
+	id := createMonitor(t, store, "site")
+
+	err := store.SaveCheck(t.Context(), monitor.CheckResult{MonitorID: id, CheckedAt: startedAt, Reason: "timeout"})
+	require.NoError(t, err)
+
+	err = store.OpenIncident(t.Context(), id, startedAt, "timeout")
+	require.NoError(t, err)
+
+	require.Len(t, pending(t, store), 1)
+
+	err = store.DeleteMonitor(t.Context(), id)
+	require.NoError(t, err)
+
+	checks, err := store.RecentChecks(t.Context(), id, 10)
+	require.NoError(t, err)
+	require.Empty(t, checks)
+
+	require.Len(t, pending(t, store), 0)
+}

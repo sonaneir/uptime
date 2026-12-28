@@ -41,6 +41,8 @@ func NewHandler(store Store) http.Handler {
 			r.Get("/", monitors.list)
 			r.Post("/", monitors.create)
 			r.Put("/", monitors.apply)
+			r.Get("/{id}", monitors.get)
+			r.Delete("/{id}", monitors.delete)
 			r.Put("/{id}", monitors.update)
 		})
 	})

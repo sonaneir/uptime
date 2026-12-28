@@ -56,6 +56,41 @@ func (s *Store) ListAllMonitors(ctx context.Context) ([]monitor.Monitor, error) 
 	return listMonitors(ctx, s.pool, selectMonitors+` ORDER BY name`)
 }
 
+// GetMonitor returns the monitor with this ID.
+func (s *Store) GetMonitor(ctx context.Context, id int64) (monitor.Monitor, error) {
+	rows, err := s.pool.Query(ctx, selectMonitors+` WHERE id = $1`, id)
+	if err != nil {
+		return monitor.Monitor{}, fmt.Errorf("get monitor %d: %w", id, err)
+	}
+
+	m, err := pgx.CollectExactlyOneRow(rows, scanMonitor)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return monitor.Monitor{}, fmt.Errorf("get monitor %d: %w", id, ErrMonitorNotFound)
+	}
+
+	if err != nil {
+		return monitor.Monitor{}, fmt.Errorf("get monitor %d: %w", id, err)
+	}
+
+	return m, nil
+}
+
+// DeleteMonitor deletes the monitor by the ID.
+func (s *Store) DeleteMonitor(ctx context.Context, id int64) error {
+	const query = `DELETE FROM monitors WHERE id = $1`
+
+	tag, err := s.pool.Exec(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("delete monitor %d: %w", id, err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("delete monitor %d: %w", id, ErrMonitorNotFound)
+	}
+
+	return nil
+}
+
 func insertMonitor(ctx context.Context, q querier, m monitor.Monitor) (int64, error) {
 	const query = `
 		INSERT INTO monitors (name, type, target, check_interval, timeout,

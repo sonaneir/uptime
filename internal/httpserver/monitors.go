@@ -12,6 +12,8 @@ import (
 // MonitorStore reads and changes the list of monitors.
 type MonitorStore interface {
 	ListAllMonitors(ctx context.Context) ([]monitor.Monitor, error)
+	GetMonitor(ctx context.Context, id int64) (monitor.Monitor, error)
+	DeleteMonitor(ctx context.Context, id int64) error
 	CreateMonitor(ctx context.Context, m monitor.Monitor) (int64, error)
 	UpdateMonitor(ctx context.Context, m monitor.Monitor) error
 	SyncMonitors(ctx context.Context, monitors []monitor.Monitor) (storage.Changes, error)
@@ -45,6 +47,36 @@ func (h monitorsHandler) list(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"monitors": items})
+}
+
+func (h monitorsHandler) get(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+
+	m, err := h.store.GetMonitor(r.Context(), id)
+	if err != nil {
+		writeMonitorError(w, r, err)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, newMonitorResponse(m))
+}
+
+func (h monitorsHandler) delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+
+	err := h.store.DeleteMonitor(r.Context(), id)
+	if err != nil {
+		writeMonitorError(w, r, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h monitorsHandler) create(w http.ResponseWriter, r *http.Request) {

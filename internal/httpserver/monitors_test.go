@@ -67,6 +67,8 @@ func TestMonitorsAPI(t *testing.T) {
 			200, changed,
 		},
 		{"list with a disabled monitor", http.MethodGet, path, "", 200, `{"monitors":[` + changed + `]}`},
+		{"monitor exists", http.MethodGet, path + "/1", "", 200, changed},
+		{"monitor doesn't exist", http.MethodGet, path + "/99", "", 404, `{"error":"monitor not found"}`},
 		{"update unknown", http.MethodPut, path + "/99", `{"name":"x","type":"dns","target":"example.com"}`, 404, `{"error":"monitor not found"}`},
 		{"update with a bad ID", http.MethodPut, path + "/abc", `{}`, 400, `{"error":"id must be a positive integer"}`},
 		{
@@ -84,6 +86,20 @@ func TestMonitorsAPI(t *testing.T) {
 		rec := send(s.method, s.path, s.body)
 		require.Equal(t, s.status, rec.Code, "%s: %s", s.name, rec.Body)
 		require.JSONEq(t, s.want, rec.Body.String(), s.name)
+	}
+
+	deletes := []struct {
+		name, method string
+		status       int
+	}{
+		{"delete", http.MethodDelete, 204},
+		{"get after deletion", http.MethodGet, 404},
+		{"delete after deletion", http.MethodDelete, 404},
+	}
+
+	for _, d := range deletes {
+		rec := send(d.method, path+"/1", "")
+		require.Equal(t, d.status, rec.Code, "%s: %s", d.name, rec.Body)
 	}
 }
 
