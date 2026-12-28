@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: uptime API
+  version: 0.2.0
+  description: Manage monitors and read their results. Durations are strings with a unit, times are in UTC.
+  license: { name: MIT, identifier: MIT }
+servers:
+  - url: http://localhost:8080
+security:
+  - token: []
+tags:
+  - name: monitors
+  - name: checks
+  - name: incidents
+  - name: maintenance
+  - name: status
+
+paths:
+  /api/v1/monitors:
+    get:
+      tags: [monitors]
+      summary: List all monitors, including disabled ones
+      operationId: listMonitors
+      responses:
+        "200":
+          description: All monitors ordered by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [monitors]
+                properties:
+                  monitors: { type: array, items: { $ref: "#/components/schemas/Monitor" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [monitors]
+      summary: Create a monitor
+      operationId: createMonitor
+      requestBody: { $ref: "#/components/requestBodies/Monitor" }
+      responses:
+        "201":
+          description: The new monitor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Monitor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    put:
+      tags: [monitors]
+      summary: Make the monitors match the given list
+      description: Monitors are matched by name. A monitor that is not in the list is disabled. Used by `uptime apply`.
+      operationId: applyMonitors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monitors]
+              properties:
+                monitors: { type: array, minItems: 1, items: { $ref: "#/components/schemas/MonitorInput" } }
+      responses:
+        "200":
+          description: Names of the monitors that were changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, updated, disabled]
+                properties:
+                  created: { type: array, items: { type: string } }
+                  updated: { type: array, items: { type: string } }
+                  disabled: { type: array, items: { type: string } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/monitors/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [monitors]
+      summary: Get one monitor
+      operationId: getMonitor
+      responses:
+        "200":
+          description: The monitor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Monitor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [monitors]
+      summary: Replace the settings of a monitor
+      operationId: updateMonitor
+      requestBody: { $ref: "#/components/requestBodies/Monitor" }
+      responses:
+        "200":
+          description: The changed monitor
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Monitor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [monitors]
+      summary: Delete a monitor
+      operationId: deleteMonitor
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/monitors/{id}/checks:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+      - $ref: "#/components/parameters/Limit"
+      - $ref: "#/components/parameters/Before"
+    get:
+      tags: [checks]
+      summary: List checks of a monitor from new to old
+      operationId: listChecks
+      responses:
+        "200":
+          description: One page of checks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checks]
+                properties:
+                  checks: { type: array, items: { $ref: "#/components/schemas/Check" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/incidents:
+    get:
+      tags: [incidents]
+      summary: List incidents from new to old
+      operationId: listIncidents
+      parameters:
+        - { name: monitor_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: open, in: query, description: Only open or only resolved incidents, schema: { type: boolean } }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Before"
+      responses:
+        "200":
+          description: One page of incidents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [incidents]
+                properties:
+                  incidents: { type: array, items: { $ref: "#/components/schemas/Incident" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/maintenance-windows:
+    get:
+      tags: [maintenance]
+      summary: List maintenance windows from new to old
+      operationId: listMaintenanceWindows
+      responses:
+        "200":
+          description: All windows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [maintenance_windows]
+                properties:
+                  maintenance_windows: { type: array, items: { $ref: "#/components/schemas/MaintenanceWindow" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [maintenance]
+      summary: Plan a maintenance window
+      operationId: createMaintenanceWindow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MaintenanceWindowInput" }
+      responses:
+        "201":
+          description: The new window
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MaintenanceWindow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/v1/maintenance-windows/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    delete:
+      tags: [maintenance]
+      summary: Delete a maintenance window
+      operationId: deleteMaintenanceWindow
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/status:
+    get:
+      tags: [status]
+      summary: Get the public status
+      description: Needs no token, so it contains no targets and no error texts.
+      operationId: getStatus
+      security: []
+      responses:
+        "200":
+          description: The state of all enabled monitors
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+
+  parameters:
+    ID: { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    Limit:
+      { name: limit, in: query, description: Page size, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+    Before:
+      name: before
+      in: query
+      description: Return rows with a smaller ID. Take the last ID of the previous page.
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  requestBodies:
+    Monitor:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/MonitorInput" }
+
+  responses:
+    BadRequest: { description: The request is invalid, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unauthorized: { description: The token is missing or wrong, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: There is no such object, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Conflict: { description: The name is already used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, examples: [monitor not found] }
+
+    MonitorInput:
+      type: object
+      required: [name, type, target]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, description: Unique name }
+        type: { type: string, enum: [http, tcp, dns, tls] }
+        target: { type: string, minLength: 1, examples: ["https://example.com"] }
+        interval: { type: string, default: 60s }
+        timeout: { type: string, default: 10s, description: Must be shorter than the interval }
+        failure_threshold: { type: integer, minimum: 1, default: 3 }
+        recovery_threshold: { type: integer, minimum: 1, default: 2 }
+        expected_status: { type: integer, default: 200, description: For http only }
+        cert_expiry_days: { type: integer, default: 14, description: For tls only }
+        enabled: { type: boolean, default: true }
+
+    Monitor:
+      type: object
+      required: [id, name, type, target, interval, timeout, failure_threshold, recovery_threshold, enabled]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        type: { type: string, enum: [http, tcp, dns, tls] }
+        target: { type: string }
+        interval: { type: string, examples: [1m0s] }
+        timeout: { type: string, examples: [10s] }
+        failure_threshold: { type: integer }
+        recovery_threshold: { type: integer }
+        expected_status: { type: integer }
+        cert_expiry_days: { type: integer }
+        enabled: { type: boolean }
+
+    Check:
+      type: object
+      required: [id, checked_at, duration_ms, success]
+      properties:
+        id: { type: integer, format: int64 }
+        checked_at: { type: string, format: date-time }
+        duration_ms: { type: integer }
+        success: { type: boolean }
+        reason: { type: string, description: Set only for a failed check }
+
+    Incident:
+      type: object
+      required: [id, monitor_id, reason, started_at]
+      properties:
+        id: { type: integer, format: int64 }
+        monitor_id: { type: integer, format: int64 }
+        reason: { type: string }
+        started_at: { type: string, format: date-time }
+        resolved_at: { type: string, format: date-time, description: Missing while the incident is open }
+
+    MaintenanceWindowInput:
+      type: object
+      required: [starts_at, ends_at]
+      additionalProperties: false
+      properties:
+        monitor_id: { type: integer, format: int64, description: Applies to all monitors when missing }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time, description: Must be later than the start }
+        reason: { type: string }
+
+    MaintenanceWindow:
+      type: object
+      required: [id, starts_at, ends_at]
+      properties:
+        id: { type: integer, format: int64 }
+        monitor_id: { type: integer, format: int64 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        reason: { type: string }
+
+    Status:
+      type: object
+      required: [monitors]
+      properties:
+        monitors:
+          type: array
+          items:
+            type: object
+            required: [name, state, days]
+            properties:
+              name: { type: string }
+              state: { type: string, enum: [up, down, maintenance, unknown] }
+              days:
+                type: array
+                description: The last 30 days from old to new
+                items:
+                  type: object
+                  required: [date]
+                  properties:
+                    date: { type: string, format: date }
+                    uptime_percent: { type: number, description: Missing when there were no checks }

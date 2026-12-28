@@ -1,6 +1,6 @@
 # 2. Monitors are defined in a YAML file
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. The sync on start is replaced by [ADR 5](0005-database-owns-monitors.md).
 
 ## Context
 
