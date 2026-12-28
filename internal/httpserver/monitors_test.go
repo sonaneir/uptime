@@ -18,6 +18,17 @@ import (
 func newAPI(t *testing.T, changed func()) func(method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
+	send, _ := newAPIWithStore(t, changed)
+
+	return send
+}
+
+// newAPIWithStore also returns the store, for data that cannot be created through the API.
+func newAPIWithStore(
+	t *testing.T, changed func(),
+) (func(method, path, body string) *httptest.ResponseRecorder, *storage.Store) {
+	t.Helper()
+
 	dsn := testdb.New(t)
 	require.NoError(t, storage.Migrate(t.Context(), dsn))
 
@@ -36,7 +47,7 @@ func newAPI(t *testing.T, changed func()) func(method, path, body string) *httpt
 		handler.ServeHTTP(rec, req)
 
 		return rec
-	}
+	}, store
 }
 
 func TestMonitorsAPI(t *testing.T) {

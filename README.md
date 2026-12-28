@@ -112,6 +112,11 @@ docker compose exec -T db pg_dump -U uptime uptime > backup.sql
 | `PUT /api/v1/monitors/{id}` | Replace its settings |
 | `DELETE /api/v1/monitors/{id}` | Delete it with its whole history |
 | `PUT /api/v1/monitors` | Make the monitors match a list; the missing ones are disabled |
+| `GET /api/v1/monitors/{id}/checks` | List its checks from new to old |
+| `GET /api/v1/incidents` | List incidents; filter with `?monitor_id=1` and `?open=true` |
+
+Checks and incidents come in pages of 100. For the next page add `?before=` with the last ID you got;
+`?limit=` changes the page size, up to 500.
 
 The full description is in [api/openapi.yaml](api/openapi.yaml). A monitor has these fields:
 
