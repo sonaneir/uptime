@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -21,10 +22,32 @@ func main() {
 	// After the first signal the next one stops the process at once.
 	context.AfterFunc(ctx, stop)
 
+	// Without arguments the program is the service. A command is run by a person, so its errors are plain text.
+	if args := os.Args[1:]; len(args) > 0 {
+		if err := command(ctx, args); err != nil {
+			fmt.Fprintln(os.Stderr, "uptime:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	if err := start(ctx); err != nil {
 		slog.Error("service failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+func command(ctx context.Context, args []string) error {
+	if args[0] != "token" {
+		return fmt.Errorf("unknown command %q", args[0])
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	return tokenCommand(ctx, cfg, args[1:], os.Stdout)
 }
 
 func start(ctx context.Context) error {
