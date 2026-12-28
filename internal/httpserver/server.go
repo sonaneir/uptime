@@ -1,22 +1,34 @@
 package httpserver
 
 import (
-	"log/slog"
 	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
 )
+
+// requestTimeout limits the work on one request through its context.
+const requestTimeout = 10 * time.Second
 
 // NewHandler returns the routes of the service.
 func NewHandler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", handleHealth)
-	return mux
+	r := chi.NewRouter()
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.Timeout(requestTimeout))
+
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "page not found")
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+	})
+
+	r.Get("/health", handleHealth)
+
+	return r
 }
 
-func handleHealth(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-
-	if _, err := w.Write([]byte(`{"status":"ok"}`)); err != nil {
-		slog.Error("write health response", "error", err)
-	}
+func handleHealth(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
