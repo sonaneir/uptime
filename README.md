@@ -114,6 +114,9 @@ docker compose exec -T db pg_dump -U uptime uptime > backup.sql
 | `PUT /api/v1/monitors` | Make the monitors match a list; the missing ones are disabled |
 | `GET /api/v1/monitors/{id}/checks` | List its checks from new to old |
 | `GET /api/v1/incidents` | List incidents; filter with `?monitor_id=1` and `?open=true` |
+| `GET /api/v1/maintenance-windows` | List maintenance windows |
+| `POST /api/v1/maintenance-windows` | Plan a window for one monitor, or for all without `monitor_id` |
+| `DELETE /api/v1/maintenance-windows/{id}` | Delete a window |
 
 Checks and incidents come in pages of 100. For the next page add `?before=` with the last ID you got;
 `?limit=` changes the page size, up to 500.

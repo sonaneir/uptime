@@ -52,7 +52,12 @@ func NewHandler(store Store, changed func()) http.Handler {
 		})
 
 		r.Get("/incidents", history.incidents)
-		r.Post("/maintenance-windows", maintenance.create)
+
+		r.Route("/maintenance-windows", func(r chi.Router) {
+			r.Get("/", maintenance.list)
+			r.Post("/", maintenance.create)
+			r.Delete("/{id}", maintenance.delete)
+		})
 	})
 
 	return r
