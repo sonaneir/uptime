@@ -17,8 +17,8 @@ type Store interface {
 	MonitorStore
 }
 
-// NewHandler returns the routes of the service.
-func NewHandler(store Store) http.Handler {
+// NewHandler returns the routes of the service. It calls changed after every change of the monitors.
+func NewHandler(store Store, changed func()) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(requestTimeout))
@@ -32,7 +32,7 @@ func NewHandler(store Store) http.Handler {
 
 	r.Get("/health", handleHealth)
 
-	monitors := monitorsHandler{store: store}
+	monitors := monitorsHandler{store: store, changed: changed}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(requireToken(store))

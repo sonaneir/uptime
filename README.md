@@ -22,6 +22,7 @@ Reason: got status 503, want 200
 - **Four kinds of checks:** HTTP(S) status, TCP port, DNS record, TLS certificate expiry
 - **No false alarms:** an incident opens after several failures in a row and resolves after several successes
 - **No lost alerts:** a notification is saved in the same transaction as the incident and retried until it is delivered
+- **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
 - **Clean shutdown:** running checks finish and their results are saved
 
@@ -35,26 +36,27 @@ You need Docker with Compose.
    cp .env.example .env
    ```
 
-2. Create the list of targets and edit it:
-
-   ```bash
-   cp monitors.example.yaml monitors.yaml
-   ```
-
-3. Start the service and its database:
+2. Start the service and its database:
 
    ```bash
    docker compose up -d --build
    ```
 
-4. Check that it works:
+3. Create an API token. It is shown only once:
 
    ```bash
-   curl http://localhost:8080/health
-   docker compose logs -f uptime
+   docker compose exec uptime /uptime token create laptop
    ```
 
-After changing `monitors.yaml`, run `docker compose restart uptime`.
+4. Add the first monitor, with your token instead of `uptime_...`:
+
+   ```bash
+   curl http://localhost:8080/api/v1/monitors \
+     -H "Authorization: Bearer uptime_..." \
+     -d '{"name": "Website", "type": "http", "target": "https://example.com"}'
+   ```
+
+The first check runs at once. To see problems, run `docker compose logs -f uptime`.
 
 ### Telegram alerts
 
@@ -66,7 +68,7 @@ and your chat ID into `.env`. Without them the service works, but sends no alert
 Every change in `main` is published as `ghcr.io/sonaneir/uptime` for amd64 and arm64, so a small server
 does not have to build anything. You need Docker with Compose and Git.
 
-1. Get the project and create `.env` and `monitors.yaml` as in the quick start:
+1. Get the project and create `.env` as in the quick start:
 
    ```bash
    git clone https://github.com/sonaneir/uptime.git
@@ -79,6 +81,8 @@ does not have to build anything. You need Docker with Compose and Git.
    docker compose pull
    docker compose up -d --no-build
    ```
+
+3. Create a token and add monitors as in the quick start.
 
 The containers start again after a reboot. PostgreSQL has no published port, and the HTTP port listens
 only on `127.0.0.1`, so neither can be reached from the internet.
@@ -100,16 +104,20 @@ docker compose exec -T db pg_dump -U uptime uptime > backup.sql
 
 ## Monitors
 
-```yaml
-monitors:
-  - name: Website
-    type: http
-    target: https://example.com
-```
+| Request | What it does |
+|---|---|
+| `GET /api/v1/monitors` | List all monitors |
+| `POST /api/v1/monitors` | Create a monitor |
+| `GET /api/v1/monitors/{id}` | Get one monitor |
+| `PUT /api/v1/monitors/{id}` | Replace its settings |
+| `DELETE /api/v1/monitors/{id}` | Delete it with its whole history |
+| `PUT /api/v1/monitors` | Make the monitors match a list; the missing ones are disabled |
+
+The full description is in [api/openapi.yaml](api/openapi.yaml). A monitor has these fields:
 
 | Field | Meaning | Default |
 |---|---|---|
-| `name` | Unique name; renaming creates a new monitor | required |
+| `name` | Unique name | required |
 | `type` | `http`, `tcp`, `dns` or `tls` | required |
 | `target` | URL for `http`, `host:port` for `tcp` and `tls`, host name for `dns` | required |
 | `interval` | Time between checks | `60s` |
@@ -118,18 +126,18 @@ monitors:
 | `recovery_threshold` | Successes in a row that resolve it | `2` |
 | `expected_status` | Expected status code, `http` only | `200` |
 | `cert_expiry_days` | Fail when the certificate expires sooner, `tls` only | `14` |
-
-A monitor removed from the file is disabled, and its history stays in the database.
+| `enabled` | `false` stops the checks and keeps the history | `true` |
 
 ## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="monitors.yaml goes to the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to Telegram." src="docs/images/architecture-light.svg">
+  <img alt="The REST API updates the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to Telegram." src="docs/images/architecture-light.svg">
 </picture>
 
 It is one binary whose parts are connected by Go channels. The scheduler picks the next monitor from a min-heap,
 a fixed number of workers run the checks, and a single goroutine owns the failure counters, so they need no locks.
+After a change over the API these parts reload the monitors from the database.
 The database allows only one open incident per monitor.
 
 The reasons behind the main decisions are in [docs/adr](docs/adr).
@@ -147,7 +155,7 @@ golangci-lint run ./...
 
 ## Roadmap
 
-- **v0.2:** REST API, CLI, public status page, Slack and email alerts
+- **v0.2:** monitors in a YAML file, admin page, public status page, Slack and email alerts
 - **v0.3:** Prometheus metrics, Grafana dashboard, tracing, load testing
 - **v1.0:** workers in several regions, Helm chart
 

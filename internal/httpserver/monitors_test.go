@@ -15,7 +15,7 @@ import (
 )
 
 // newAPI returns a function that sends requests with a valid token to a service with an empty database.
-func newAPI(t *testing.T) func(method, path, body string) *httptest.ResponseRecorder {
+func newAPI(t *testing.T, changed func()) func(method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	dsn := testdb.New(t)
@@ -27,7 +27,7 @@ func newAPI(t *testing.T) func(method, path, body string) *httptest.ResponseReco
 
 	token := auth.NewToken()
 	require.NoError(t, store.CreateToken(t.Context(), "test", auth.HashToken(token)))
-	handler := NewHandler(store)
+	handler := NewHandler(store, changed)
 
 	return func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
@@ -40,7 +40,8 @@ func newAPI(t *testing.T) func(method, path, body string) *httptest.ResponseReco
 }
 
 func TestMonitorsAPI(t *testing.T) {
-	send := newAPI(t)
+	changes := 0
+	send := newAPI(t, func() { changes++ })
 
 	const (
 		path = "/api/v1/monitors"
@@ -101,11 +102,13 @@ func TestMonitorsAPI(t *testing.T) {
 		rec := send(d.method, path+"/1", "")
 		require.Equal(t, d.status, rec.Code, "%s: %s", d.name, rec.Body)
 	}
+
+	assert.Equal(t, 5, changes, "create, update, two applies and delete")
 }
 
 func TestMonitorsAPIInvalidInput(t *testing.T) {
 	const path = "/api/v1/monitors"
-	send := newAPI(t)
+	send := newAPI(t, func() { t.Error("invalid input must not change monitors") })
 
 	tests := []struct {
 		name, method, body, want string
@@ -134,7 +137,7 @@ func TestMonitorsAPIInvalidInput(t *testing.T) {
 func TestMonitorsAPIRequiresToken(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
 		rec := httptest.NewRecorder()
-		NewHandler(nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, "/api/v1/monitors", nil))
+		NewHandler(nil, nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, "/api/v1/monitors", nil))
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, method)
 	}
 }

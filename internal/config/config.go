@@ -9,10 +9,9 @@ import (
 
 // Config holds the service settings.
 type Config struct {
-	DatabaseURL  string `mapstructure:"database_url"`
-	MonitorsFile string `mapstructure:"monitors_file"`
-	HTTPAddr     string `mapstructure:"http_addr"`
-	Workers      int    `mapstructure:"workers"`
+	DatabaseURL string `mapstructure:"database_url"`
+	HTTPAddr    string `mapstructure:"http_addr"`
+	Workers     int    `mapstructure:"workers"`
 
 	// Both are empty when alerts are turned off.
 	TelegramToken  string `mapstructure:"telegram_token"`
@@ -27,7 +26,6 @@ func Load() (Config, error) {
 
 	// Viper looks up a variable only when it knows the key, so every key needs a default.
 	v.SetDefault("database_url", "")
-	v.SetDefault("monitors_file", "monitors.yaml")
 	v.SetDefault("http_addr", ":8080")
 	v.SetDefault("workers", 10)
 	v.SetDefault("telegram_token", "")

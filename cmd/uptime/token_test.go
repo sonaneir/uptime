@@ -14,7 +14,7 @@ import (
 )
 
 func TestTokenCommand(t *testing.T) {
-	cfg := newConfig(t, "http://example.com", "1m", "10s")
+	cfg := newConfig(t)
 	var out bytes.Buffer
 
 	// An empty database is enough: the command applies the migrations itself.

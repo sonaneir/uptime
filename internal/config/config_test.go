@@ -18,16 +18,14 @@ func TestLoadDefaults(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	assert.Equal(t, Config{
-		DatabaseURL:  "postgres://localhost/uptime",
-		MonitorsFile: "monitors.yaml",
-		HTTPAddr:     ":8080",
-		Workers:      10,
+		DatabaseURL: "postgres://localhost/uptime",
+		HTTPAddr:    ":8080",
+		Workers:     10,
 	}, cfg)
 }
 
 func TestLoadOverrides(t *testing.T) {
 	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
-	t.Setenv("UPTIME_MONITORS_FILE", "/etc/uptime/monitors.yaml")
 	t.Setenv("UPTIME_HTTP_ADDR", ":9000")
 	t.Setenv("UPTIME_WORKERS", "25")
 	t.Setenv("UPTIME_TELEGRAM_TOKEN", "123:abc")
@@ -36,10 +34,9 @@ func TestLoadOverrides(t *testing.T) {
 	cfg, err := Load()
 	require.NoError(t, err)
 	assert.Equal(t, Config{
-		DatabaseURL:  "postgres://localhost/uptime",
-		MonitorsFile: "/etc/uptime/monitors.yaml",
-		HTTPAddr:     ":9000",
-		Workers:      25,
+		DatabaseURL: "postgres://localhost/uptime",
+		HTTPAddr:    ":9000",
+		Workers:     25,
 
 		TelegramToken:  "123:abc",
 		TelegramChatID: "-42",

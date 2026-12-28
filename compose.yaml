@@ -1,5 +1,5 @@
 # Usage: docker compose up -d
-# Settings come from .env, targets come from monitors.yaml. See README.md.
+# Settings come from .env, monitors are added over the API. See README.md.
 name: uptime
 
 x-logging: &logging
@@ -35,18 +35,9 @@ services:
         condition: service_healthy
     environment:
       UPTIME_DATABASE_URL: postgres://uptime:${POSTGRES_PASSWORD}@db:5432/uptime?sslmode=disable
-      UPTIME_MONITORS_FILE: /etc/uptime/monitors.yaml
       UPTIME_WORKERS: ${UPTIME_WORKERS:-10}
       UPTIME_TELEGRAM_TOKEN: ${UPTIME_TELEGRAM_TOKEN:-}
       UPTIME_TELEGRAM_CHAT_ID: ${UPTIME_TELEGRAM_CHAT_ID:-}
-    volumes:
-      - type: bind
-        source: ./monitors.yaml
-        target: /etc/uptime/monitors.yaml
-        read_only: true
-        bind:
-          # Without this Docker replaces a missing file with an empty directory.
-          create_host_path: false
     ports:
       - 127.0.0.1:8080:8080
     # Longer than the 15 seconds that the service gives running checks.

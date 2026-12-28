@@ -150,3 +150,35 @@ func TestProcessorRetriesAfterDatabaseError(t *testing.T) {
 	require.NoError(t, p.handle(t.Context(), failure))
 	assert.Equal(t, []string{"down at 0: timeout"}, store.log)
 }
+
+func TestProcessorUpdate(t *testing.T) {
+	store := &fakeStore{}
+	site := monitor.Monitor{ID: 1, Name: "site", FailureThreshold: 3, RecoveryThreshold: 2}
+	p, err := New(t.Context(), store, []monitor.Monitor{site})
+	require.NoError(t, err)
+
+	results := make(chan monitor.CheckResult)
+	done := make(chan struct{})
+	go func() {
+		p.Run(t.Context(), results)
+		close(done)
+	}()
+
+	fail := func(id int64, minute int) {
+		results <- monitor.CheckResult{MonitorID: id, CheckedAt: start.Add(time.Duration(minute) * time.Minute), Reason: "timeout"}
+	}
+
+	fail(1, 0)
+	// The new threshold applies at once, and the first failure still counts.
+	site.FailureThreshold = 2
+	require.NoError(t, p.Update(t.Context(), []monitor.Monitor{site, {ID: 2, FailureThreshold: 9, RecoveryThreshold: 1}}))
+	fail(1, 1)
+
+	require.NoError(t, p.Update(t.Context(), nil))
+	fail(1, 2)
+	close(results)
+	<-done
+
+	assert.Equal(t, []string{"down at 0: timeout"}, store.log)
+	assert.Len(t, store.checks, 2, "a check of a removed monitor must be ignored")
+}

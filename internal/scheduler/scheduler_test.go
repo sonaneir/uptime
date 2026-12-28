@@ -50,3 +50,47 @@ func TestRunStops(t *testing.T) {
 		<-done
 	})
 }
+
+func TestUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := monitor.Monitor{ID: 1, Name: "a", Interval: 10 * time.Second}
+		b := monitor.Monitor{ID: 2, Name: "b", Interval: 10 * time.Second}
+
+		jobs := make(chan monitor.Monitor)
+		s := New(nil, jobs)
+		go s.Run(t.Context())
+
+		start := time.Now()
+		update := func(monitors ...monitor.Monitor) {
+			if err := s.Update(t.Context(), monitors); err != nil {
+				t.Fatal(err)
+			}
+		}
+		expect := func(name string, after time.Duration) {
+			t.Helper()
+
+			got := <-jobs
+			if at := time.Since(start); got.Name != name || at != after {
+				t.Errorf("got %q after %s, want %q after %s", got.Name, at, name, after)
+			}
+		}
+
+		update(a)
+		expect("a", 0)
+
+		time.Sleep(4 * time.Second)
+		update(a, b)
+		expect("b", 4*time.Second)
+		expect("a", 10*time.Second) // the schedule of a did not move
+
+		b.Name = "changed"
+		update(a, b)
+		expect("changed", 10*time.Second)
+
+		// The scheduler waits for a free worker with a, and the update removes it.
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		update(b)
+		expect("changed", 20*time.Second)
+	})
+}

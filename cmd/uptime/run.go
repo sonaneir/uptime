@@ -30,11 +30,6 @@ const (
 // run starts all parts of the service and blocks until ctx is cancelled and they have stopped.
 // Alerts are off when sender is nil.
 func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
-	fileMonitors, err := config.LoadMonitors(cfg.MonitorsFile)
-	if err != nil {
-		return err
-	}
-
 	if err := storage.Migrate(ctx, cfg.DatabaseURL); err != nil {
 		return err
 	}
@@ -45,11 +40,6 @@ func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
 	}
 	defer store.Close()
 
-	if _, err := store.SyncMonitors(ctx, fileMonitors); err != nil {
-		return err
-	}
-
-	// Read the monitors back, because only the database knows their IDs.
 	monitors, err := store.ListMonitors(ctx)
 	if err != nil {
 		return err
@@ -76,14 +66,18 @@ func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
 	jobs := make(chan monitor.Monitor)
 	results := make(chan monitor.CheckResult)
 
+	sched := scheduler.New(monitors, jobs)
+	reload := &reloader{store: store, processor: processor, scheduler: sched, changed: make(chan struct{}, 1)}
+
 	// Each part stops when the previous one closes its channel.
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		defer close(jobs)
-		scheduler.New(monitors, jobs).Run(ctx)
+		sched.Run(ctx)
 	})
 	wg.Go(func() { worker.New(cfg.Workers, checkers()).Run(workCtx, jobs, results) })
 	wg.Go(func() { processor.Run(workCtx, results) })
+	wg.Go(func() { reload.run(ctx) })
 
 	if sender == nil {
 		slog.Warn("alerts are off: Telegram is not configured")
@@ -91,7 +85,7 @@ func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
 		wg.Go(func() { notify.New(store, sender).Run(ctx) })
 	}
 
-	server := &http.Server{Handler: httpserver.NewHandler(store), ReadHeaderTimeout: readHeaderTimeout}
+	server := &http.Server{Handler: httpserver.NewHandler(store, reload.notify), ReadHeaderTimeout: readHeaderTimeout}
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
 

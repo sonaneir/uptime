@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,24 +15,49 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/sonaneir/uptime/internal/auth"
 	"github.com/sonaneir/uptime/internal/config"
+	"github.com/sonaneir/uptime/internal/monitor"
 	"github.com/sonaneir/uptime/internal/storage"
 	"github.com/sonaneir/uptime/internal/testdb"
 )
 
 const waitTimeout = 20 * time.Second
 
-// newConfig starts PostgreSQL and writes a monitors file with one fast HTTP monitor.
-func newConfig(t *testing.T, target, interval, timeout string) config.Config {
+// newConfig starts PostgreSQL and picks a free port for the API.
+func newConfig(t *testing.T) config.Config {
 	t.Helper()
 
-	dsn := testdb.New(t)
-	file := filepath.Join(t.TempDir(), "monitors.yaml")
-	content := fmt.Sprintf("monitors:\n  - {name: Site, type: http, target: %q, interval: %s, timeout: %s, failure_threshold: 2}\n",
-		target, interval, timeout)
-	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	require.NoError(t, listener.Close())
 
-	return config.Config{DatabaseURL: dsn, MonitorsFile: file, HTTPAddr: "127.0.0.1:0", Workers: 2}
+	return config.Config{DatabaseURL: testdb.New(t), HTTPAddr: listener.Addr().String(), Workers: 2}
+}
+
+// openStore migrates the database, so a test can fill it before the service starts.
+func openStore(t *testing.T, cfg config.Config) *storage.Store {
+	t.Helper()
+
+	require.NoError(t, storage.Migrate(t.Context(), cfg.DatabaseURL))
+
+	store, err := storage.New(t.Context(), cfg.DatabaseURL)
+	require.NoError(t, err)
+	t.Cleanup(store.Close)
+
+	return store
+}
+
+func createMonitor(t *testing.T, store *storage.Store, target string, interval, timeout time.Duration) int64 {
+	t.Helper()
+
+	id, err := store.CreateMonitor(t.Context(), monitor.Monitor{
+		Name: "Site", Type: monitor.TypeHTTP, Target: target, Interval: interval, Timeout: timeout,
+		FailureThreshold: 2, RecoveryThreshold: 2, Enabled: true,
+	})
+	require.NoError(t, err)
+
+	return id
 }
 
 type chanSender chan string
@@ -65,7 +90,8 @@ func TestRunAlertsAboutOutage(t *testing.T) {
 	}))
 	defer target.Close()
 
-	cfg := newConfig(t, target.URL, "300ms", "250ms")
+	cfg := newConfig(t)
+	createMonitor(t, openStore(t, cfg), target.URL, 300*time.Millisecond, 250*time.Millisecond)
 	alerts := make(chanSender, 10)
 	done := make(chan error, 1)
 
@@ -96,7 +122,9 @@ func TestRunFinishesChecksOnShutdown(t *testing.T) {
 	releaseTarget := sync.OnceFunc(func() { close(release) })
 	defer releaseTarget()
 
-	cfg := newConfig(t, target.URL, "1h", "10s")
+	cfg := newConfig(t)
+	store := openStore(t, cfg)
+	id := createMonitor(t, store, target.URL, time.Hour, 10*time.Second)
 	done := make(chan error, 1)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -114,21 +142,53 @@ func TestRunFinishesChecksOnShutdown(t *testing.T) {
 	releaseTarget()
 	require.NoError(t, receive(t, done, "the shutdown"))
 
-	store, err := storage.New(t.Context(), cfg.DatabaseURL)
-	require.NoError(t, err)
-	defer store.Close()
-
-	monitors, err := store.ListMonitors(t.Context())
-	require.NoError(t, err)
-	require.Len(t, monitors, 1)
-
-	checks, err := store.RecentChecks(t.Context(), monitors[0].ID, 10)
+	checks, err := store.RecentChecks(t.Context(), id, 10)
 	require.NoError(t, err)
 	require.Len(t, checks, 1)
 	assert.True(t, checks[0].Success, checks[0].Reason)
 }
 
-func TestRunInvalidMonitorsFile(t *testing.T) {
-	err := run(t.Context(), config.Config{MonitorsFile: filepath.Join(t.TempDir(), "missing.yaml")}, nil)
-	assert.ErrorIs(t, err, os.ErrNotExist)
+func TestRunAppliesChanges(t *testing.T) {
+	t.Parallel()
+
+	var hits atomic.Int64
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	defer target.Close()
+
+	cfg := newConfig(t)
+	token := auth.NewToken()
+	require.NoError(t, openStore(t, cfg).CreateToken(t.Context(), "test", auth.HashToken(token)))
+
+	done := make(chan error, 1)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { done <- run(ctx, cfg, nil) }()
+
+	send := func(method, path, body string) int {
+		req, err := http.NewRequestWithContext(t.Context(), method, "http://"+cfg.HTTPAddr+path, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+token)
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
+		}
+		require.NoError(t, resp.Body.Close())
+
+		return resp.StatusCode
+	}
+	require.Eventually(t, func() bool { return send(http.MethodGet, "/health", "") == http.StatusOK }, waitTimeout, 20*time.Millisecond)
+
+	body := fmt.Sprintf(`{"name":"Site","type":"http","target":%q,"interval":"100ms","timeout":"90ms"}`, target.URL)
+	require.Equal(t, http.StatusCreated, send(http.MethodPost, "/api/v1/monitors", body))
+	require.Eventually(t, func() bool { return hits.Load() >= 2 }, waitTimeout, 20*time.Millisecond, "a new monitor must be checked")
+
+	require.Equal(t, http.StatusNoContent, send(http.MethodDelete, "/api/v1/monitors/1", ""))
+	time.Sleep(300 * time.Millisecond) // a check that is already running may finish
+	before := hits.Load()
+	time.Sleep(500 * time.Millisecond)
+	assert.Equal(t, before, hits.Load(), "a deleted monitor must not be checked")
+
+	cancel()
+	require.NoError(t, receive(t, done, "the shutdown"))
 }

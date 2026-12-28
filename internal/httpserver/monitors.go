@@ -21,7 +21,8 @@ type MonitorStore interface {
 
 // monitorsHandler serves /api/v1/monitors.
 type monitorsHandler struct {
-	store MonitorStore
+	store   MonitorStore
+	changed func()
 }
 
 // monitorResponse is a saved monitor in the API format.
@@ -76,6 +77,8 @@ func (h monitorsHandler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.changed()
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -91,6 +94,7 @@ func (h monitorsHandler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.ID = id
+	h.changed()
 
 	writeJSON(w, http.StatusCreated, newMonitorResponse(m))
 }
@@ -111,6 +115,7 @@ func (h monitorsHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeMonitorError(w, r, err)
 		return
 	}
+	h.changed()
 
 	writeJSON(w, http.StatusOK, newMonitorResponse(m))
 }
@@ -135,6 +140,8 @@ func (h monitorsHandler) apply(w http.ResponseWriter, r *http.Request) {
 		writeMonitorError(w, r, err)
 		return
 	}
+
+	h.changed()
 
 	writeJSON(w, http.StatusOK, map[string][]string{
 		"created":  emptyIfNil(changes.Created),
