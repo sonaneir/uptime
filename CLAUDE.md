@@ -21,6 +21,7 @@ Check tool versions against the official documentation before adding or upgradin
 - `internal/storage` - PostgreSQL access; all SQL lives here
 - `internal/httpserver` - HTTP endpoints
 - `internal/auth` - API tokens
+- `internal/testdb` - PostgreSQL for tests
 - `api` - OpenAPI description, written before the handlers
 - `docs/adr` - architecture decisions
 

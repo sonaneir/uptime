@@ -11,8 +11,14 @@ import (
 // requestTimeout limits the work on one request through its context.
 const requestTimeout = 10 * time.Second
 
+// Store is everything that the endpoints need from the database.
+type Store interface {
+	TokenChecker
+	MonitorStore
+}
+
 // NewHandler returns the routes of the service.
-func NewHandler() http.Handler {
+func NewHandler(store Store) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(requestTimeout))
@@ -25,6 +31,19 @@ func NewHandler() http.Handler {
 	})
 
 	r.Get("/health", handleHealth)
+
+	monitors := monitorsHandler{store: store}
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(requireToken(store))
+
+		r.Route("/monitors", func(r chi.Router) {
+			r.Get("/", monitors.list)
+			r.Post("/", monitors.create)
+			r.Put("/", monitors.apply)
+			r.Put("/{id}", monitors.update)
+		})
+	})
 
 	return r
 }
