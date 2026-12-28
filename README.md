@@ -123,15 +123,10 @@ A monitor removed from the file is disabled, and its history stays in the databa
 
 ## How it works
 
-```mermaid
-flowchart LR
-    F[monitors.yaml] --> S[Scheduler<br/>min-heap]
-    S -- jobs --> W[Worker pool]
-    W -- results --> P[Processor<br/>incidents]
-    P --> DB[(PostgreSQL)]
-    DB --> N[Notifier]
-    N --> T[Telegram]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
+  <img alt="monitors.yaml goes to the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to Telegram." src="docs/images/architecture-light.svg">
+</picture>
 
 It is one binary whose parts are connected by Go channels. The scheduler picks the next monitor from a min-heap,
 a fixed number of workers run the checks, and a single goroutine owns the failure counters, so they need no locks.
