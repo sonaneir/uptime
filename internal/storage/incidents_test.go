@@ -23,6 +23,7 @@ func createMonitor(t *testing.T, store *Store, name string) int64 {
 		Timeout:           time.Second,
 		FailureThreshold:  3,
 		RecoveryThreshold: 2,
+		Enabled:           true,
 	})
 	require.NoError(t, err)
 

@@ -35,6 +35,7 @@ type Monitor struct {
 	RecoveryThreshold int
 	ExpectedStatus    int // HTTP only; 0 means 200
 	CertExpiryDays    int // TLS only: fail when fewer days are left; 0 means 14
+	Enabled           bool
 }
 
 // CheckResult is the outcome of one check. Reason is empty on success.

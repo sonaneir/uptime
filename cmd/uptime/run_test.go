@@ -14,11 +14,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/sonaneir/uptime/internal/config"
 	"github.com/sonaneir/uptime/internal/storage"
+	"github.com/sonaneir/uptime/internal/testdb"
 )
 
 const waitTimeout = 20 * time.Second
@@ -27,13 +26,7 @@ const waitTimeout = 20 * time.Second
 func newConfig(t *testing.T, target, interval, timeout string) config.Config {
 	t.Helper()
 
-	container, err := postgres.Run(t.Context(), "postgres:18-alpine", postgres.BasicWaitStrategies())
-	testcontainers.CleanupContainer(t, container)
-	require.NoError(t, err)
-
-	dsn, err := container.ConnectionString(t.Context(), "sslmode=disable")
-	require.NoError(t, err)
-
+	dsn := testdb.New(t)
 	file := filepath.Join(t.TempDir(), "monitors.yaml")
 	content := fmt.Sprintf("monitors:\n  - {name: Site, type: http, target: %q, interval: %s, timeout: %s, failure_threshold: 2}\n",
 		target, interval, timeout)
