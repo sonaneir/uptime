@@ -28,7 +28,8 @@ jobs:
       - uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16
-          
+      - run: docker run --rm -v "$PWD:/spec:ro" redocly/cli:2.99.0 lint
+
   build:
     runs-on: ubuntu-latest
     steps:

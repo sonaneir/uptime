@@ -1,0 +1,10 @@
+extends: [recommended]
+apis:
+  uptime:
+    root: api/openapi.yaml
+rules:
+  # The service runs on the user's own host, so localhost is the only known address.
+  no-server-example.com: off
+  # The public status has no input, so there is nothing to reject.
+  operation-4xx-response: off
+  tag-description: off
