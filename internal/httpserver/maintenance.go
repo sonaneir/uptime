@@ -10,8 +10,10 @@ import (
 	"github.com/sonaneir/uptime/internal/storage"
 )
 
-// MaintenanceStore saves the maintenance windows.
+// MaintenanceStore reads and changes the maintenance windows.
 type MaintenanceStore interface {
+	ListMaintenanceWindows(ctx context.Context) ([]monitor.MaintenanceWindow, error)
+	DeleteMaintenanceWindow(ctx context.Context, id int64) error
 	CreateMaintenanceWindow(ctx context.Context, w monitor.MaintenanceWindow) (int64, error)
 }
 
@@ -79,4 +81,39 @@ func (h maintenanceHandler) create(w http.ResponseWriter, r *http.Request) {
 	mw.ID = id
 
 	writeJSON(w, http.StatusCreated, newWindowResponse(mw))
+}
+
+func (h maintenanceHandler) list(w http.ResponseWriter, r *http.Request) {
+	windows, err := h.store.ListMaintenanceWindows(r.Context())
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+
+	items := make([]windowResponse, 0, len(windows))
+	for _, mw := range windows {
+		items = append(items, newWindowResponse(mw))
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"maintenance_windows": items})
+}
+
+func (h maintenanceHandler) delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+
+	err := h.store.DeleteMaintenanceWindow(r.Context(), id)
+	if errors.Is(err, storage.ErrWindowNotFound) {
+		writeError(w, http.StatusNotFound, storage.ErrWindowNotFound.Error())
+		return
+	}
+
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
