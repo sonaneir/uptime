@@ -145,7 +145,7 @@ paths:
       summary: List incidents from new to old
       operationId: listIncidents
       parameters:
-        - { name: monitor_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: monitor_id, in: query, schema: { type: integer, format: int64, minimum: 1 } }
         - { name: open, in: query, description: Only open or only resolved incidents, schema: { type: boolean } }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Before"

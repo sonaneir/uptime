@@ -47,6 +47,21 @@ type CheckResult struct {
 	Reason    string
 }
 
+// Check is a saved result of a check.
+type Check struct {
+	ID int64
+	CheckResult
+}
+
+// Incident is a period when a monitor was down. ResolvedAt is nil while it is open.
+type Incident struct {
+	ID         int64
+	MonitorID  int64
+	Reason     string
+	StartedAt  time.Time
+	ResolvedAt *time.Time
+}
+
 // Validate returns an error for the first invalid field.
 func (m Monitor) Validate() error {
 	if m.Name == "" {
