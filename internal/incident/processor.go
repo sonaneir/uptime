@@ -22,25 +22,70 @@ type Store interface {
 }
 
 // Processor saves check results and turns them into incidents.
-// It is not safe for concurrent use: one goroutine owns all the counters.
+// Only the goroutine of Run touches the counters, so there are no locks.
 type Processor struct {
-	store  Store
-	states map[int64]*state
+	store   Store
+	states  map[int64]*state
+	updates chan update
+}
+
+// update asks the goroutine that owns the counters to replace the list of monitors.
+type update struct {
+	monitors []monitor.Monitor
+	done     chan error
 }
 
 // New returns a processor whose counters are restored from the stored checks.
 func New(ctx context.Context, store Store, monitors []monitor.Monitor) (*Processor, error) {
-	p := &Processor{store: store, states: make(map[int64]*state, len(monitors))}
-
-	for _, m := range monitors {
-		s, err := restore(ctx, store, m)
-		if err != nil {
-			return nil, fmt.Errorf("restore monitor %q: %w", m.Name, err)
-		}
-		p.states[m.ID] = s
+	p := &Processor{store: store, updates: make(chan update)}
+	if err := p.replace(ctx, monitors); err != nil {
+		return nil, err
 	}
 
 	return p, nil
+}
+
+// Update replaces the list of monitors while Run is working and returns when the new list is in use.
+// Monitors that stay in the list keep their counters.
+func (p *Processor) Update(ctx context.Context, monitors []monitor.Monitor) error {
+	u := update{monitors: monitors, done: make(chan error, 1)}
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case p.updates <- u:
+	}
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-u.done:
+		return err
+	}
+}
+
+// replace changes nothing when it returns an error.
+func (p *Processor) replace(ctx context.Context, monitors []monitor.Monitor) error {
+	states := make(map[int64]*state, len(monitors))
+
+	for _, m := range monitors {
+		if old, ok := p.states[m.ID]; ok {
+			s := *old
+			s.monitor = m
+			states[m.ID] = &s
+
+			continue
+		}
+
+		s, err := restore(ctx, p.store, m)
+		if err != nil {
+			return fmt.Errorf("restore monitor %q: %w", m.Name, err)
+		}
+		states[m.ID] = s
+	}
+	p.states = states
+
+	return nil
 }
 
 // restore replays the latest checks, so a restart does not reset the counters.
@@ -67,10 +112,19 @@ func restore(ctx context.Context, store Store, m monitor.Monitor) (*state, error
 
 // Run handles results until the channel is closed.
 func (p *Processor) Run(ctx context.Context, results <-chan monitor.CheckResult) {
-	for r := range results {
-		// A database error must not stop monitoring: the next result tries again.
-		if err := p.handle(ctx, r); err != nil {
-			slog.ErrorContext(ctx, "handle check result", "monitor_id", r.MonitorID, "error", err)
+	for {
+		select {
+		case u := <-p.updates:
+			u.done <- p.replace(ctx, u.monitors)
+		case r, ok := <-results:
+			if !ok {
+				return
+			}
+
+			// A database error must not stop monitoring: the next result tries again.
+			if err := p.handle(ctx, r); err != nil {
+				slog.ErrorContext(ctx, "handle check result", "monitor_id", r.MonitorID, "error", err)
+			}
 		}
 	}
 }
@@ -78,7 +132,8 @@ func (p *Processor) Run(ctx context.Context, results <-chan monitor.CheckResult)
 func (p *Processor) handle(ctx context.Context, r monitor.CheckResult) error {
 	s, ok := p.states[r.MonitorID]
 	if !ok {
-		return errors.New("unknown monitor")
+		// The monitor was removed while its check was running.
+		return nil
 	}
 
 	// Even when the check is not saved, it still counts.
