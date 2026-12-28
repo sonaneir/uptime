@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 254" width="880" height="254" role="img" aria-labelledby="t" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+  <title id="t">How uptime works: from the monitors file to a Telegram alert</title>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#818b98"/></marker></defs>
+  <rect x="10" y="14" width="170" height="76" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <text x="95.0" y="48" font-size="16" fill="#1f2328" font-weight="600">monitors.yaml</text>
+  <text x="95.0" y="69" font-size="12.5" fill="#59636e">list of targets</text>
+  <rect x="240" y="14" width="170" height="76" rx="10" fill="#e3f5fa" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="325.0" y="48" font-size="16" fill="#1f2328" font-weight="600">Scheduler</text>
+  <text x="325.0" y="69" font-size="12.5" fill="#59636e">min-heap by next run</text>
+  <rect x="470" y="14" width="170" height="76" rx="10" fill="#e3f5fa" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="555.0" y="48" font-size="16" fill="#1f2328" font-weight="600">Worker pool</text>
+  <text x="555.0" y="69" font-size="12.5" fill="#59636e">HTTP, TCP, DNS, TLS</text>
+  <rect x="700" y="14" width="170" height="76" rx="10" fill="#e3f5fa" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="785.0" y="48" font-size="16" fill="#1f2328" font-weight="600">Processor</text>
+  <text x="785.0" y="69" font-size="12.5" fill="#59636e">opens and closes incidents</text>
+  <rect x="700" y="164" width="170" height="76" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <text x="785.0" y="198" font-size="16" fill="#1f2328" font-weight="600">PostgreSQL</text>
+  <text x="785.0" y="219" font-size="12.5" fill="#59636e">checks, incidents, alerts</text>
+  <rect x="470" y="164" width="170" height="76" rx="10" fill="#e3f5fa" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="555.0" y="198" font-size="16" fill="#1f2328" font-weight="600">Notifier</text>
+  <text x="555.0" y="219" font-size="12.5" fill="#59636e">retries until delivered</text>
+  <rect x="240" y="164" width="170" height="76" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <text x="325.0" y="198" font-size="16" fill="#1f2328" font-weight="600">Telegram</text>
+  <text x="325.0" y="219" font-size="12.5" fill="#59636e">DOWN and UP alerts</text>
+  <path d="M184 52.0L236 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M414 52.0L466 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M644 52.0L696 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="440" y="43.0" font-size="12.5" fill="#59636e">jobs</text>
+  <text x="670" y="43.0" font-size="12.5" fill="#59636e">results</text>
+  <path d="M785.0 94L785.0 160" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="775.0" y="131.0" font-size="12.5" fill="#59636e" text-anchor="end">one transaction</text>
+  <path d="M696 202.0L644 202.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M466 202.0L414 202.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="12" y="177" width="14" height="14" rx="4" fill="#e3f5fa" stroke="#0891b2" stroke-width="1.5"/>
+  <text x="34" y="189" font-size="12.5" fill="#59636e" text-anchor="start">inside the binary</text>
+  <rect x="12" y="203" width="14" height="14" rx="4" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <text x="34" y="215" font-size="12.5" fill="#59636e" text-anchor="start">outside</text>
+</svg>
