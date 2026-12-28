@@ -36,7 +36,8 @@ func TestListChecksPages(t *testing.T) {
 	var got []monitor.CheckResult
 	page := Page{Limit: 2}
 
-	for {
+	// The limit stops the test when a broken query returns the same page again and again.
+	for range len(want) + 1 {
 		checks, err := store.ListChecks(t.Context(), id, page)
 		require.NoError(t, err)
 
