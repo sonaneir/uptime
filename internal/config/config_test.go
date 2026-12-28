@@ -89,6 +89,7 @@ func TestLoadMonitors(t *testing.T) {
 		Timeout:           10 * time.Second,
 		FailureThreshold:  3,
 		RecoveryThreshold: 2,
+		Enabled:           true,
 	}, monitors[0], "omitted fields must get defaults")
 
 	assert.Equal(t, monitor.Monitor{
@@ -100,6 +101,7 @@ func TestLoadMonitors(t *testing.T) {
 		FailureThreshold:  1,
 		RecoveryThreshold: 1,
 		CertExpiryDays:    21,
+		Enabled:           true,
 	}, monitors[3])
 }
 

@@ -45,7 +45,7 @@ func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
 	}
 	defer store.Close()
 
-	if err := store.SyncMonitors(ctx, fileMonitors); err != nil {
+	if _, err := store.SyncMonitors(ctx, fileMonitors); err != nil {
 		return err
 	}
 
