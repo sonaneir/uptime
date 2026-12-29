@@ -23,6 +23,7 @@ Check tool versions against the official documentation before adding or upgradin
 - `internal/auth` - API tokens
 - `internal/testdb` - PostgreSQL for tests
 - `api` - OpenAPI description, written before the handlers
+- `deploy` - settings of the services around it, such as nginx
 - `docs/adr` - architecture decisions
 
 ## Commands

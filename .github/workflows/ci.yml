@@ -29,6 +29,10 @@ jobs:
         with:
           version: v2.16
       - run: docker run --rm -v "$PWD:/spec:ro" redocly/cli:2.99.0 lint
+      - run: docker compose run --rm --no-deps nginx nginx -t
+        env:
+          POSTGRES_PASSWORD: unused
+          UPTIME_DOMAIN: example.com
 
   build:
     runs-on: ubuntu-latest
