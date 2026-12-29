@@ -188,3 +188,18 @@ func TestLoadMonitorsNoFile(t *testing.T) {
 	_, err := LoadMonitors(filepath.Join(t.TempDir(), "monitors.yaml"))
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
+
+func TestLoadAdminPasswordHash(t *testing.T) {
+	const hash = "$2a$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+
+	t.Setenv("UPTIME_ADMIN_PASSWORD_HASH", hash)
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, hash, cfg.AdminPasswordHash)
+
+	t.Setenv("UPTIME_ADMIN_PASSWORD_HASH", "SECRET")
+	_, err = Load()
+	require.ErrorContains(t, err, "UPTIME_ADMIN_PASSWORD_HASH")
+	assert.NotContains(t, err.Error(), "SECRET")
+}

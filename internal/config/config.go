@@ -6,6 +6,8 @@ import (
 	"net/url"
 
 	"github.com/spf13/viper"
+
+	"github.com/sonaneir/uptime/internal/auth"
 )
 
 // Config holds the service settings.
@@ -13,6 +15,9 @@ type Config struct {
 	DatabaseURL string `mapstructure:"database_url"`
 	HTTPAddr    string `mapstructure:"http_addr"`
 	Workers     int    `mapstructure:"workers"`
+
+	// AdminPasswordHash comes from the command "uptime password". Without it the admin pages are off.
+	AdminPasswordHash string `mapstructure:"admin_password_hash"`
 
 	// A channel without settings is turned off.
 	TelegramToken  string `mapstructure:"telegram_token"`
@@ -37,6 +42,7 @@ func Load() (Config, error) {
 	v.SetDefault("database_url", "")
 	v.SetDefault("http_addr", ":8080")
 	v.SetDefault("workers", 10)
+	v.SetDefault("admin_password_hash", "")
 	v.SetDefault("telegram_token", "")
 	v.SetDefault("telegram_chat_id", "")
 	v.SetDefault("slack_webhook_url", "")
@@ -57,6 +63,10 @@ func Load() (Config, error) {
 
 	if cfg.Workers < 1 {
 		return Config{}, fmt.Errorf("UPTIME_WORKERS must be at least 1, got %d", cfg.Workers)
+	}
+
+	if cfg.AdminPasswordHash != "" && !auth.IsPasswordHash(cfg.AdminPasswordHash) {
+		return Config{}, errors.New("UPTIME_ADMIN_PASSWORD_HASH must be the output of \"uptime password\", in single quotes")
 	}
 
 	if (cfg.TelegramToken == "") != (cfg.TelegramChatID == "") {
