@@ -219,7 +219,8 @@ Only the account with this ID gets in.
 Checks and incidents come in pages of 100. For the next page add `?before=` with the last ID you got;
 `?limit=` changes the page size, up to 500.
 
-The full description is in [api/openapi.yaml](api/openapi.yaml). A monitor has these fields:
+The page `/docs` of the service describes every request and can send it. It is made from
+[api/openapi.yaml](api/openapi.yaml), which the service also serves as `/openapi.yaml`. A monitor has these fields:
 
 | Field | Meaning | Default |
 |---|---|---|

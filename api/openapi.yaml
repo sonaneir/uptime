@@ -5,7 +5,8 @@ info:
   description: Manage monitors and read their results. Durations are strings with a unit, times are in UTC.
   license: { name: MIT, identifier: MIT }
 servers:
-  - url: http://localhost:8080
+  - url: /
+    description: The service that serves this file
 security:
   - token: []
 tags:
