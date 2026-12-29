@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -30,17 +31,26 @@ func (h *adminHandler) monitors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	states, err := h.store.MonitorStates(r.Context(), time.Now())
+	states, uptimes, err := h.currentStates(r.Context(), time.Now())
 	if err != nil {
 		writePageError(w, r, err)
 		return
 	}
 
-	// The days are counted for the status page anyway, so its copy is used. The states above are always fresh.
-	statuses, _, err := h.status.current(r.Context())
+	writePage(w, r, http.StatusOK, "admin.html", newAdminMonitors(monitors, states, uptimes))
+}
+
+// currentStates returns the state and the uptime of every enabled monitor by its ID.
+func (h *adminHandler) currentStates(ctx context.Context, now time.Time) (map[int64]monitor.State, map[int64]string, error) {
+	states, err := h.store.MonitorStates(ctx, now)
 	if err != nil {
-		writePageError(w, r, err)
-		return
+		return nil, nil, err
+	}
+
+	// The days are counted for the status page anyway, so its copy is used. The states above are always fresh.
+	statuses, _, err := h.status.current(ctx)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	uptimes := make(map[int64]string, len(statuses))
@@ -50,22 +60,24 @@ func (h *adminHandler) monitors(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writePage(w, r, http.StatusOK, "admin.html", newAdminMonitors(monitors, states, uptimes))
+	return states, uptimes, nil
+}
+
+func newAdminMonitor(m monitor.Monitor, states map[int64]monitor.State, uptimes map[int64]string) adminMonitor {
+	row := adminMonitor{Monitor: m, Every: intervalText(m.Interval), Level: "off", State: "Off"}
+	if m.Enabled {
+		row.Level, row.State = stateText(states[m.ID])
+		row.Uptime = uptimes[m.ID]
+	}
+
+	return row
 }
 
 // newAdminMonitors puts the monitors that are down first and the disabled ones last.
 func newAdminMonitors(monitors []monitor.Monitor, states map[int64]monitor.State, uptimes map[int64]string) []adminMonitor {
 	rows := make([]adminMonitor, 0, len(monitors))
 	for _, m := range monitors {
-		row := adminMonitor{Monitor: m, Every: intervalText(m.Interval)}
-		if m.Enabled {
-			row.Level, row.State = stateText(states[m.ID])
-			row.Uptime = uptimes[m.ID]
-		} else {
-			row.Level, row.State = "off", "Off"
-		}
-
-		rows = append(rows, row)
+		rows = append(rows, newAdminMonitor(m, states, uptimes))
 	}
 
 	order := func(row adminMonitor) int {
@@ -115,11 +127,11 @@ func (h *adminHandler) showChanges(w http.ResponseWriter, r *http.Request) {
 
 func (h *adminHandler) newMonitor(w http.ResponseWriter, r *http.Request) {
 	in := monitor.Input{Type: string(monitor.TypeHTTP)}
-	writePage(w, r, http.StatusOK, "monitor.html", newMonitorForm(0, formValues(in), "", ""))
+	writePage(w, r, http.StatusOK, "form.html", newMonitorForm(0, formValues(in), "", ""))
 }
 
 func (h *adminHandler) editMonitor(w http.ResponseWriter, r *http.Request, m monitor.Monitor) {
-	writePage(w, r, http.StatusOK, "monitor.html", newMonitorForm(m.ID, formValues(monitor.NewInput(m)), "", ""))
+	writePage(w, r, http.StatusOK, "form.html", newMonitorForm(m.ID, formValues(monitor.NewInput(m)), "", ""))
 }
 
 func (h *adminHandler) createMonitor(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +159,7 @@ func (h *adminHandler) saveMonitor(w http.ResponseWriter, r *http.Request, old m
 		for _, f := range monitorFields {
 			values[f.Name] = r.PostFormValue(f.Name)
 		}
-		writePage(w, r, http.StatusUnprocessableEntity, "monitor.html", newMonitorForm(old.ID, values, field, message))
+		writePage(w, r, http.StatusUnprocessableEntity, "form.html", newMonitorForm(old.ID, values, field, message))
 		return
 	}
 

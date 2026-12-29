@@ -49,7 +49,7 @@ var monitorFields = []formField{
 	{Name: "cert_expiry_days", Label: "Days before expiry", Hint: "14 when empty", Class: "only-tls", Number: true},
 }
 
-// monitorForm is the data of templates/monitor.html.
+// monitorForm is the data of templates/form.html.
 type monitorForm struct {
 	Title, Action, Submit string
 	Fields                []formField
