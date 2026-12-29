@@ -59,6 +59,20 @@ You need Docker with Compose.
 
 The first check runs at once. To see problems, run `docker compose logs -f uptime`.
 
+### Monitors in a file
+
+To keep the list under version control, describe the monitors in a file like
+[monitors.example.yaml](monitors.example.yaml) and apply it. The fields are the same as in the [API](#monitors).
+
+```bash
+export UPTIME_TOKEN=uptime_...
+docker compose exec -T -e UPTIME_TOKEN uptime /uptime apply -f - < monitors.yaml
+```
+
+It prints what was created, updated and disabled. A monitor that is not in the file is disabled, but keeps its history.
+With Go installed, `go run ./cmd/uptime apply -f monitors.yaml` does the same; `UPTIME_URL` or `-url` sets the address
+of another server.
+
 ### Telegram alerts
 
 Create a bot with [@BotFather](https://t.me/BotFather), press **Start** in the chat with it, and put the bot token
