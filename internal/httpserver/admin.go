@@ -33,6 +33,7 @@ type AdminStore interface {
 	MonitorStore
 	HistoryStore
 	MonitorStates(ctx context.Context, now time.Time) (map[int64]monitor.State, error)
+	ResponsePeriods(ctx context.Context, monitorID int64, from, to time.Time, length time.Duration) ([]monitor.ResponsePeriod, error)
 }
 
 // Admin says how the owner signs in to the admin pages.
@@ -87,7 +88,8 @@ func (h *adminHandler) routes(r chi.Router) {
 		r.Get("/incidents", h.incidents)
 		r.Get("/monitors/new", h.newMonitor)
 		r.Post("/monitors", h.createMonitor)
-		r.Get("/monitors/{id}", h.withMonitor(h.editMonitor))
+		r.Get("/monitors/{id}", h.withMonitor(h.showMonitor))
+		r.Get("/monitors/{id}/edit", h.withMonitor(h.editMonitor))
 		r.Post("/monitors/{id}", h.withMonitor(h.updateMonitor))
 		r.Post("/monitors/{id}/enabled", h.withMonitor(h.enableMonitor))
 		r.Get("/monitors/{id}/delete", h.withMonitor(h.confirmDelete))

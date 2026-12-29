@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -82,4 +83,35 @@ func scanCheck(row pgx.CollectableRow) (monitor.CheckResult, error) {
 	r.CheckedAt = r.CheckedAt.UTC()
 
 	return r, nil
+}
+
+// ResponsePeriods sums up the checks between from and to. Periods without checks are left out.
+func (s *Store) ResponsePeriods(
+	ctx context.Context, monitorID int64, from, to time.Time, length time.Duration,
+) ([]monitor.ResponsePeriod, error) {
+	const query = `
+		SELECT date_bin($4::interval, checked_at, $2), count(*), count(*) FILTER (WHERE NOT success),
+			coalesce(avg(duration) FILTER (WHERE success), '0')
+		FROM checks
+		WHERE monitor_id = $1 AND checked_at >= $2 AND checked_at < $3
+		GROUP BY 1
+		ORDER BY 1`
+
+	rows, err := s.pool.Query(ctx, query, monitorID, from, to, length)
+	if err != nil {
+		return nil, fmt.Errorf("response periods of monitor %d: %w", monitorID, err)
+	}
+
+	periods, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (monitor.ResponsePeriod, error) {
+		var p monitor.ResponsePeriod
+		err := row.Scan(&p.Start, &p.Checks, &p.Failed, &p.Average)
+		p.Start = p.Start.UTC()
+
+		return p, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("response periods of monitor %d: %w", monitorID, err)
+	}
+
+	return periods, nil
 }

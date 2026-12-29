@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestAdminManagesMonitors(t *testing.T) {
 	assert.Contains(t, b.send(http.MethodGet, adminPath, nil).Body.String(), `<span class="state">Off</span>`)
 
 	// The form has no switch, so saving it must not turn the monitor on.
-	page := b.send(http.MethodGet, path+"/1", nil).Body.String()
+	page := b.send(http.MethodGet, path+"/1/edit", nil).Body.String()
 	assert.Contains(t, page, `value="https://shop.example.com"`)
 	assert.Contains(t, page, `value="204"`)
 	post(path+"/1", shopForm(map[string]string{"name": "New shop"}))
@@ -116,6 +117,7 @@ func TestAdminMonitorsNeedSession(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	assert.Equal(t, loginPath, b.send(http.MethodGet, adminPath+"/monitors/1", nil).Header().Get("Location"))
 	for _, path := range []string{"", "/1", "/1/enabled", "/1/delete"} {
 		rec := b.send(http.MethodPost, adminPath+"/monitors"+path, shopForm(map[string]string{"enabled": "false"}))
 		assert.Equal(t, loginPath, rec.Header().Get("Location"), path)
@@ -131,6 +133,35 @@ func TestAdminMonitorsNeedSession(t *testing.T) {
 	m, err := store.GetMonitor(t.Context(), id)
 	require.NoError(t, err)
 	assert.True(t, m.Enabled)
+}
+
+func TestAdminMonitorPage(t *testing.T) {
+	b, store := newAdmin(t, func() {})
+	b.signIn()
+	require.Equal(t, http.StatusSeeOther, b.send(http.MethodPost, adminPath+"/monitors", shopForm(nil)).Code)
+
+	page := b.send(http.MethodGet, adminPath+"/monitors/1", nil).Body.String()
+	assert.Contains(t, page, "There were no checks.")
+	assert.NotContains(t, page, "Latest checks")
+
+	now := time.Now()
+	for i := range latestChecks {
+		require.NoError(t, store.SaveCheck(t.Context(), monitor.CheckResult{
+			MonitorID: 1, CheckedAt: now, Duration: 120 * time.Millisecond, Success: i > 0,
+		}))
+	}
+	require.NoError(t, store.SaveCheck(t.Context(), monitor.CheckResult{
+		MonitorID: 1, CheckedAt: now, Duration: 10 * time.Second, Reason: "<b>timeout</b>",
+	}))
+
+	page = b.send(http.MethodGet, adminPath+"/monitors/1", nil).Body.String()
+	assert.Contains(t, page, "<dd>120 ms</dd>", "the average without the failures")
+	assert.Contains(t, page, "&lt;b&gt;timeout")
+	assert.Contains(t, page, "120 ms, 2 of 21 checks failed</title>")
+	assert.Equal(t, latestChecks, strings.Count(page, `class="time"`))
+	assert.NotContains(t, page, "style=", "the policy blocks inline styles")
+
+	assert.Equal(t, http.StatusNotFound, b.send(http.MethodGet, adminPath+"/monitors/9", nil).Code)
 }
 
 func TestAdminMonitorsOrder(t *testing.T) {

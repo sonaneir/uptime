@@ -1,31 +1,50 @@
-{{template "admin-head" .Title}}
+{{template "admin-head" .Name}}
 <body class="app">
   {{template "admin-nav" "monitors"}}
   <main>
-    <form class="card panel" method="post" action="{{.Action}}">
-      <h1>{{.Title}}</h1>
-      <div class="fields">
-        {{range .Fields -}}
-        <div class="{{.Class}}">
-          <label for="{{.Name}}">{{.Label}}</label>
-          {{if .Options -}}
-          <select id="{{.Name}}" name="{{.Name}}">
-            {{$value := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $value}} selected{{end}}>{{.Label}}</option>{{end}}
-          </select>
-          {{- else -}}
-          <input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off" aria-describedby="{{.Name}}-hint"
-            {{- if .Number}} inputmode="numeric"{{end}}{{if .Required}} required{{end}}{{if .Error}} aria-invalid="true" autofocus{{end}}>
-          {{- end}}
-          {{if .Error}}<p class="error" id="{{.Name}}-hint">{{.Error}}</p>
-          {{- else if .Hint}}<p class="hint" id="{{.Name}}-hint">{{.Hint}}</p>{{end}}
-        </div>
+    <header>
+      <div class="info">
+        <h1>{{.Name}}</h1>
+        <p>{{.Type}} · {{.Target}} · <span>every {{.Every}}</span></p>
+      </div>
+      <a class="button outline" href="/admin/monitors/{{.ID}}/edit">Edit</a>
+    </header>
+    <dl class="card facts">
+      <div class="{{.Level}}"><dt>State</dt><dd class="state">{{.State}}</dd></div>
+      <div><dt>Uptime in 30 days</dt><dd>{{or .Uptime "–"}}</dd></div>
+      <div><dt>Average response in 24 hours</dt><dd>{{or .Average "–"}}</dd></div>
+    </dl>
+    {{with .Chart -}}
+    <section class="card chart">
+      <h2>Response time in 24 hours</h2>
+      <p>Average of every 30 minutes, UTC.{{if .Bars}} <span class="failed">Failed checks</span>{{end}}</p>
+      {{if .Bars -}}
+      <div class="plot">
+        <div class="values" aria-hidden="true"><span>{{.Top}}</span><span>{{.Middle}}</span><span>0</span></div>
+        <svg viewBox="0 0 {{.Width}} {{.Height}}" preserveAspectRatio="none" role="img" aria-label="Response time in the last 24 hours">
+          <path class="grid" d="M0 0h{{.Width}}M0 50h{{.Width}}M0 100h{{.Width}}"/>
+          {{$height := .Height}}{{range .Bars -}}
+          <g{{if .Failed}} class="failed"{{end}}><title>{{.Title}}</title><rect class="area" x="{{.X}}" width="{{.Width}}" height="{{$height}}"/><rect x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}"/>
+            {{- if .Failed}}<rect class="mark" x="{{.X}}" y="96" width="{{.Width}}" height="4"/>{{end}}</g>
+          {{end}}
+        </svg>
+        <div class="times" aria-hidden="true">{{range .Times}}<span>{{.}}</span>{{end}}</div>
+      </div>
+      {{- else -}}
+      <p>There were no checks.</p>
+      {{- end}}
+    </section>
+    {{- end}}
+    {{if .Checks -}}
+    <section class="card checks">
+      <h2>Latest checks</h2>
+      <ul class="monitors">
+        {{range .Checks -}}
+        <li class="{{.Level}}"><span class="state">{{.Result}}</span><span>{{.Duration}}</span><span class="time">{{.Time}}</span></li>
         {{end}}
-      </div>
-      <div class="actions">
-        <button class="button">{{.Submit}}</button>
-        <a class="button outline" href="/admin">Cancel</a>
-      </div>
-    </form>
+      </ul>
+    </section>
+    {{- end}}
   </main>
 </body>
 </html>
