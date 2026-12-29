@@ -47,7 +47,7 @@ func TestStatusIsPublicWithoutDetails(t *testing.T) {
 	require.NoError(t, store.SaveCheck(t.Context(), monitor.CheckResult{MonitorID: id, CheckedAt: now, Reason: "secret-reason"}))
 	require.NoError(t, store.OpenIncident(t.Context(), id, now, "secret-reason"))
 
-	handler := NewHandler(store, nil)
+	handler := NewHandler(store, "", nil)
 
 	page := get(t, handler, "/")
 	assert.Equal(t, http.StatusOK, page.Code)
@@ -99,7 +99,7 @@ func (f *fakeStatuses) Statuses(context.Context, time.Time, int) ([]monitor.Stat
 func TestStatusIsCached(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		store := &fakeStatuses{err: errors.New("secret database error")}
-		handler := NewHandler(store, nil)
+		handler := NewHandler(store, "", nil)
 
 		page := get(t, handler, "/")
 		assert.Equal(t, http.StatusInternalServerError, page.Code)
@@ -121,10 +121,10 @@ func TestStatusIsCached(t *testing.T) {
 }
 
 func TestStatusPageAssets(t *testing.T) {
-	handler := NewHandler(&fakeStatuses{}, nil)
+	handler := NewHandler(&fakeStatuses{}, "", nil)
 
 	assets := regexp.MustCompile(`(?:href|src)="([^"]+)"`).FindAllStringSubmatch(get(t, handler, "/").Body.String(), -1)
-	require.Len(t, assets, 3)
+	require.Len(t, assets, 4)
 
 	for _, asset := range assets {
 		require.True(t, strings.HasPrefix(asset[1], "/static/"), "%s must be served by us", asset[1])

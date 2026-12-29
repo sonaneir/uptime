@@ -1,0 +1,25 @@
+{{template "admin-head" "Monitors"}}
+<body>
+  <main>
+    <header>
+      <h1>Monitors</h1>
+      <nav>
+        <a href="/">Status page</a>
+        <form method="post" action="/admin/logout"><button class="link">Sign out</button></form>
+      </nav>
+    </header>
+    {{if . -}}
+    <ul class="monitors">
+      {{range . -}}
+      <li{{if not .Enabled}} class="off"{{end}}>
+        <h2>{{.Name}}</h2>
+        <p>{{.Type}} · {{.Target}} · <span>every {{.Every}}</span></p>
+      </li>
+      {{- end}}
+    </ul>
+    {{- else -}}
+    <p>There are no monitors yet.</p>
+    {{- end}}
+  </main>
+</body>
+</html>

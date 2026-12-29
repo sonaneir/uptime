@@ -1,0 +1,14 @@
+{{template "admin-head" "Sign in"}}
+<body>
+  <main>
+    <form class="panel" method="post" action="/admin/login">
+      <h1>Sign in</h1>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus
+        {{- if .}} aria-invalid="true" aria-describedby="error"{{end}}>
+      {{if .}}<p id="error" class="error" role="alert">{{.}}</p>{{end}}
+      <button class="button">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

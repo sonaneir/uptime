@@ -1,0 +1,28 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eceef4, #13141b);
+  --card: light-dark(#ffffff, #1d1f2a);
+  --text: light-dark(#191b2a, #eceef8);
+  --muted: light-dark(#5d6178, #9a9fb8);
+  --good: light-dark(#7fcfa8, #2f7f5d);
+  --partial: light-dark(#f5b942, #d99a22);
+  --bad: light-dark(#e5484d, #f2555a);
+  --none: light-dark(#e6e8f0, #2c2f3d);
+  --down: light-dark(#cf3237, #b92c32);
+  --maintenance: light-dark(#3355d1, #93a8ff);
+  --border: light-dark(#8b90a6, #6b7089);
+  --error: light-dark(#cf3237, #ff7b7f);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The page uses the whole width, and the space at the edges grows with the screen. */
+main { padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 96px); }
+
+h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.2; letter-spacing: -0.02em; }

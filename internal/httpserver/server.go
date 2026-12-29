@@ -18,10 +18,12 @@ type Store interface {
 	HistoryStore
 	MaintenanceStore
 	StatusStore
+	SessionStore
 }
 
 // NewHandler returns the routes of the service. It calls changed after every change of the monitors.
-func NewHandler(store Store, changed func()) http.Handler {
+// The admin pages are off when adminPasswordHash is empty.
+func NewHandler(store Store, adminPasswordHash string, changed func()) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Timeout(requestTimeout))
@@ -42,6 +44,10 @@ func NewHandler(store Store, changed func()) http.Handler {
 
 	r.Get("/", status.page)
 	r.Get("/static/{file}", handleStatic)
+
+	if adminPasswordHash != "" {
+		r.Route(adminPath, newAdminHandler(store, adminPasswordHash).routes)
+	}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/status", status.get)

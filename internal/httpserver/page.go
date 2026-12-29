@@ -45,8 +45,8 @@ func handleStatic(w http.ResponseWriter, r *http.Request) {
 	http.ServeFileFS(w, r, staticFiles, r.URL.Path)
 }
 
-// writePage sends a page. It renders the page first, so a failure can still become a 500.
-func writePage(w http.ResponseWriter, r *http.Request, name string, data any) {
+// writePage sends a page with this status. It renders the page first, so a failure can still become a 500.
+func writePage(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var page bytes.Buffer
 	if err := templates.ExecuteTemplate(&page, name, data); err != nil {
 		writePageError(w, r, err)
@@ -55,7 +55,10 @@ func writePage(w http.ResponseWriter, r *http.Request, name string, data any) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", pagePolicy)
-	w.Header().Set("Cache-Control", "no-cache")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	w.WriteHeader(status)
 
 	if _, err := page.WriteTo(w); err != nil {
 		slog.WarnContext(r.Context(), "write page", "error", err)
@@ -96,7 +99,7 @@ func (h *statusHandler) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writePage(w, r, "status.html", newStatusPage(statuses, updatedAt))
+	writePage(w, r, http.StatusOK, "status.html", newStatusPage(statuses, updatedAt))
 }
 
 func newStatusPage(statuses []monitor.Status, now time.Time) statusPage {

@@ -42,6 +42,13 @@ func command(ctx context.Context, args []string) error {
 	switch args[0] {
 	case "apply":
 		return applyCommand(ctx, args[1:], os.Stdin, os.Stdout)
+	case "password":
+		password, err := readPassword(os.Stdin, os.Stderr)
+		if err != nil {
+			return err
+		}
+
+		return passwordCommand(password, os.Stdout)
 	case "token":
 		cfg, err := config.Load()
 		if err != nil {
@@ -50,7 +57,7 @@ func command(ctx context.Context, args []string) error {
 
 		return tokenCommand(ctx, cfg, args[1:], os.Stdout)
 	default:
-		return fmt.Errorf("unknown command %q, use apply or token", args[0])
+		return fmt.Errorf("unknown command %q, use apply, password or token", args[0])
 	}
 }
 

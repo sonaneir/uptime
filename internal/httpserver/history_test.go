@@ -83,7 +83,7 @@ func TestHistoryAPI(t *testing.T) {
 func TestHistoryAPIRequiresToken(t *testing.T) {
 	for _, path := range []string{"/api/v1/monitors/1/checks", "/api/v1/incidents"} {
 		rec := httptest.NewRecorder()
-		NewHandler(nil, nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		NewHandler(nil, "", nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, path)
 	}
 }
