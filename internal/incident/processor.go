@@ -19,6 +19,7 @@ type Store interface {
 	HasOpenIncident(ctx context.Context, monitorID int64) (bool, error)
 	OpenIncident(ctx context.Context, monitorID int64, startedAt time.Time, reason string) error
 	ResolveIncident(ctx context.Context, monitorID int64, resolvedAt time.Time) error
+	MaintenanceEnd(ctx context.Context, monitorID int64, from, to time.Time) (time.Time, error)
 }
 
 // Processor saves check results and turns them into incidents.
@@ -147,18 +148,33 @@ func (p *Processor) handle(ctx context.Context, r monitor.CheckResult) error {
 		return errors.Join(saveErr, p.resolve(ctx, s))
 	}
 
-	return errors.Join(saveErr, p.open(ctx, s, r.Reason))
+	return errors.Join(saveErr, p.open(ctx, s, r))
 }
 
-// open starts an incident at the first failure in the streak.
-func (p *Processor) open(ctx context.Context, s *state, reason string) error {
-	err := p.store.OpenIncident(ctx, s.monitor.ID, s.since, reason)
+// open starts an incident at the first failure in the streak. Failures inside a maintenance window are expected,
+// so it waits for the end of the window, and the incident starts there.
+func (p *Processor) open(ctx context.Context, s *state, r monitor.CheckResult) error {
+	windowEnd, err := p.store.MaintenanceEnd(ctx, s.monitor.ID, s.since, r.CheckedAt)
+	if err != nil {
+		return err
+	}
+
+	if windowEnd.After(r.CheckedAt) {
+		return nil
+	}
+
+	startedAt := s.since
+	if windowEnd.After(startedAt) {
+		startedAt = windowEnd
+	}
+
+	err = p.store.OpenIncident(ctx, s.monitor.ID, startedAt, r.Reason)
 	if err != nil && !errors.Is(err, storage.ErrIncidentOpen) {
 		return err
 	}
 
 	s.set(true)
-	slog.WarnContext(ctx, "monitor is down", "monitor", s.monitor.Name, "reason", reason)
+	slog.WarnContext(ctx, "monitor is down", "monitor", s.monitor.Name, "reason", r.Reason)
 
 	return nil
 }

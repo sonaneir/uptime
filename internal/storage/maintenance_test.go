@@ -62,3 +62,42 @@ func TestCreateMaintenanceWindowRejected(t *testing.T) {
 		assert.Equal(t, "maintenance_windows_check", pgErr.ConstraintName, "the database must reject the end %s", end)
 	}
 }
+
+func TestMaintenanceEnd(t *testing.T) {
+	store := newStore(t)
+	site := createMonitor(t, store, "site")
+	other := createMonitor(t, store, "other")
+
+	at := func(hour int) time.Time { return startedAt.Add(time.Duration(hour) * time.Hour) }
+	for _, w := range []monitor.MaintenanceWindow{
+		{MonitorID: &site, StartsAt: at(2), EndsAt: at(4)},
+		{MonitorID: &site, StartsAt: at(3), EndsAt: at(5)},
+		{StartsAt: at(10), EndsAt: at(11)},
+	} {
+		_, err := store.CreateMaintenanceWindow(t.Context(), w)
+		require.NoError(t, err)
+	}
+
+	tests := []struct {
+		name      string
+		monitorID int64
+		from, to  int
+		want      time.Time
+	}{
+		{"before the windows", site, 0, 1, time.Time{}},
+		{"the start is inside", site, 0, 2, at(4)},
+		{"the latest of two windows", site, 3, 3, at(5)},
+		{"the end is outside", site, 5, 5, time.Time{}},
+		{"ended in between", site, 1, 7, at(5)},
+		{"window of another monitor", other, 3, 3, time.Time{}},
+		{"window of all monitors", other, 10, 10, at(11)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := store.MaintenanceEnd(t.Context(), tt.monitorID, at(tt.from), at(tt.to))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

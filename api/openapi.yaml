@@ -181,6 +181,7 @@ paths:
     post:
       tags: [maintenance]
       summary: Plan a maintenance window
+      description: Checks continue inside a window, but a failure opens an incident only when the window is over.
       operationId: createMaintenanceWindow
       requestBody:
         required: true

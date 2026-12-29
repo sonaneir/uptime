@@ -22,6 +22,16 @@ type fakeStore struct {
 	open   bool
 	log    []string
 	err    error // returned by OpenIncident and ResolveIncident
+
+	windowStart, windowEnd time.Time
+}
+
+func (f *fakeStore) MaintenanceEnd(_ context.Context, _ int64, from, to time.Time) (time.Time, error) {
+	if f.windowStart.After(to) || !f.windowEnd.After(from) {
+		return time.Time{}, nil
+	}
+
+	return f.windowEnd, nil
 }
 
 func (f *fakeStore) SaveCheck(_ context.Context, r monitor.CheckResult) error {
@@ -129,6 +139,34 @@ func TestProcessor(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{}
+			run(t, store, tt.sequence)
+
+			assert.Equal(t, tt.want, store.log)
+		})
+	}
+}
+
+func TestProcessorMaintenance(t *testing.T) {
+	// The window lasts from minute 3 to minute 6, a check at minute 6 is already outside.
+	tests := []struct {
+		name     string
+		sequence string
+		want     []string
+	}{
+		{"outage inside the window", "+++---+++", nil},
+		{"outage across the end", "+++----", []string{"down at 6: timeout"}},
+		{"too few failures inside the window", "+++++---", []string{"down at 6: timeout"}},
+		{"last failure of the streak is inside", "+------", []string{"down at 6: timeout"}},
+		{"outage before the window", "---++++", []string{"down at 0: timeout", "up at 3"}},
+		{"outage after the window", "++++++---", []string{"down at 6: timeout"}},
+		{"later outage after the window", "+++++++---", []string{"down at 7: timeout"}},
+		{"restart inside the window", "+++--R--", []string{"down at 6: timeout"}},
+		{"restart after the window", "+++---R-", []string{"down at 6: timeout"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeStore{windowStart: start.Add(3 * time.Minute), windowEnd: start.Add(6 * time.Minute)}
 			run(t, store, tt.sequence)
 
 			assert.Equal(t, tt.want, store.log)

@@ -22,6 +22,7 @@ Reason: got status 503, want 200
 - **Four kinds of checks:** HTTP(S) status, TCP port, DNS record, TLS certificate expiry
 - **No false alarms:** an incident opens after several failures in a row and resolves after several successes
 - **No lost alerts:** a notification is saved in the same transaction as the incident and retried until it is delivered
+- **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
 - **Clean shutdown:** running checks finish and their results are saved
