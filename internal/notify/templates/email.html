@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+</head>
+{{/* Mail clients drop style sheets and know little CSS, so the styles are inline and the layout is a table. */ -}}
+<body style="margin:0;padding:0;background:#eceef4;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eceef4;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;">
+          <tr>
+            <td style="padding:16px 16px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td bgcolor="{{if .Down}}#cf3237{{else}}#23805a{{end}}" style="padding:18px 22px 20px;border-radius:14px;color:#ffffff;">
+                    <div style="font-size:16px;line-height:24px;font-weight:600;word-break:break-word;">{{.Name}}</div>
+                    <div style="font-size:36px;line-height:46px;font-weight:700;letter-spacing:-1px;">{{if .Down}}Down{{else}}Up again{{end}}</div>
+                    <div style="font-size:15px;line-height:22px;word-break:break-word;">{{if .Down}}{{.Reason}}{{else}}was down for {{.Downtime}}{{end}}</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 22px 22px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:22px;color:#191b2a;">
+                {{if .Down -}}
+                {{template "row" row "Down since" (time .Started)}}
+                {{- else -}}
+                {{template "row" row "From" (time .Started)}}
+                {{template "row" row "To" (time .Resolved)}}
+                {{template "row" row "Reason" .Reason}}
+                {{- end}}
+                {{template "row" row "Address" .Target}}
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+{{define "row"}}<tr>
+                  <td width="96" valign="top" style="padding:6px 12px 6px 0;color:#5d6178;">{{index . 0}}</td>
+                  <td valign="top" style="padding:6px 0;word-break:break-word;">{{index . 1}}</td>
+                </tr>{{end}}

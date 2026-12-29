@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -36,9 +37,14 @@ func NewTelegram(token, chatID string) *Telegram {
 	}
 }
 
-// Send delivers one text message.
-func (t *Telegram) Send(ctx context.Context, text string) error {
-	body, err := json.Marshal(map[string]string{"chat_id": t.chatID, "text": text})
+// Send delivers one alert.
+func (t *Telegram) Send(ctx context.Context, alert Alert) error {
+	body, err := json.Marshal(map[string]any{
+		"chat_id":              t.chatID,
+		"text":                 telegramText(alert),
+		"parse_mode":           "HTML",
+		"link_preview_options": map[string]bool{"is_disabled": true},
+	})
 	if err != nil {
 		return fmt.Errorf("encode telegram message: %w", err)
 	}
@@ -71,6 +77,21 @@ func (t *Telegram) Send(ctx context.Context, text string) error {
 	}
 
 	return nil
+}
+
+// telegramText formats the alert with the few HTML tags that Telegram knows.
+func telegramText(a Alert) string {
+	text := "<b>" + html.EscapeString(a.Title()) + "</b>\n"
+	if !a.Down {
+		text += "Was down for <b>" + a.Downtime() + "</b>\n"
+	}
+
+	period := a.Period()
+	if a.Down {
+		period = "Since " + period
+	}
+
+	return text + "<blockquote>" + html.EscapeString(a.Reason) + "</blockquote>\n" + period + "\n" + html.EscapeString(a.Target)
 }
 
 // withoutURL drops the request URL from the error, because the URL contains the bot token.

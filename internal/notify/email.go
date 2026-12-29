@@ -5,19 +5,31 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	_ "embed" // puts the template into the binary
 	"errors"
 	"fmt"
+	"html/template"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strings"
 	"time"
 )
 
 // Sending an email takes several requests to the server, so it gets more time than the other channels.
 const emailTimeout = 30 * time.Second
+
+//go:embed templates/email.html
+var emailHTML string
+
+var emailTemplate = template.Must(template.New("email").Funcs(template.FuncMap{
+	"row":  func(name, value string) [2]string { return [2]string{name, value} },
+	"time": func(t time.Time) string { return t.Format("2 Jan 2006, 15:04:05 UTC") },
+}).Parse(emailHTML))
 
 // EmailConfig describes the mail server and the addresses.
 type EmailConfig struct {
@@ -70,9 +82,9 @@ func NewEmail(cfg EmailConfig) (*Email, error) {
 	return email, nil
 }
 
-// Send delivers one text message. Its first line becomes the subject.
-func (e *Email) Send(ctx context.Context, text string) error {
-	msg, err := e.message(text, time.Now())
+// Send delivers one alert.
+func (e *Email) Send(ctx context.Context, alert Alert) error {
+	msg, err := e.message(alert, time.Now())
 	if err != nil {
 		return fmt.Errorf("create email: %w", err)
 	}
@@ -164,35 +176,61 @@ func (e *Email) startTLS(client *smtp.Client) error {
 	return nil
 }
 
-// message returns the email with its headers.
-func (e *Email) message(text string, now time.Time) ([]byte, error) {
-	subject, _, _ := strings.Cut(text, "\n")
+// message returns the email with its headers. It has a plain and an HTML version, and the mail client picks one.
+func (e *Email) message(alert Alert, now time.Time) ([]byte, error) {
+	var page bytes.Buffer
+	if err := emailTemplate.Execute(&page, alert); err != nil {
+		return nil, err
+	}
+
 	_, domain, _ := strings.Cut(e.from.Address, "@")
 
 	var b bytes.Buffer
+	parts := multipart.NewWriter(&b)
+
 	for _, header := range [][2]string{
 		{"From", e.from.String()},
 		{"To", e.to.String()},
-		{"Subject", mime.QEncoding.Encode("utf-8", subject)},
+		{"Subject", mime.QEncoding.Encode("utf-8", alert.Title())},
 		{"Date", now.UTC().Format(time.RFC1123Z)},
 		{"Message-ID", "<" + rand.Text() + "@" + domain + ">"},
 		{"Auto-Submitted", "auto-generated"},
 		{"MIME-Version", "1.0"},
-		{"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"},
+		{"Content-Type", "multipart/alternative; boundary=" + parts.Boundary()},
 	} {
-		b.WriteString(header[0] + ": " + header[1] + "\r\n")
+		fmt.Fprintf(&b, "%s: %s\r\n", header[0], header[1])
 	}
 	b.WriteString("\r\n")
 
-	body := quotedprintable.NewWriter(&b)
-	if _, err := body.Write([]byte(text + "\n")); err != nil {
+	// The best version comes last.
+	if err := writePart(parts, "text/plain", alert.Text()+"\n"); err != nil {
 		return nil, err
 	}
 
-	if err := body.Close(); err != nil {
+	if err := writePart(parts, "text/html", page.String()); err != nil {
+		return nil, err
+	}
+
+	if err := parts.Close(); err != nil {
 		return nil, err
 	}
 
 	return b.Bytes(), nil
+}
+
+func writePart(parts *multipart.Writer, contentType, text string) error {
+	part, err := parts.CreatePart(textproto.MIMEHeader{
+		"Content-Type":              {contentType + "; charset=utf-8"},
+		"Content-Transfer-Encoding": {"quoted-printable"},
+	})
+	if err != nil {
+		return err
+	}
+
+	body := quotedprintable.NewWriter(part)
+	if _, err := body.Write([]byte(text)); err != nil {
+		return err
+	}
+
+	return body.Close()
 }

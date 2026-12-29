@@ -4,15 +4,16 @@ Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
 It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram, Slack and email.
 
 ```text
-🔴 DOWN: Website
+🔴 Website is down
 Reason: got status 503, want 200
-Since: 2026-12-27 12:00:05 UTC
+Time: 29 Dec, 10:14 UTC
+Address: https://example.com
 
-🟢 UP: Website
-Down for: 5m0s
-From: 2026-12-27 12:00:05 UTC
-To: 2026-12-27 12:05:05 UTC
+🟢 Website is up again
+Was down for: 5 min
 Reason: got status 503, want 200
+Time: 29 Dec, 10:14 to 10:19 UTC
+Address: https://example.com
 ```
 
 ## Features
@@ -84,6 +85,7 @@ Alerts go to every channel that has settings in `.env`. Without any the service 
 - **Email:** set the SMTP server and login from your mail provider, and the addresses of the sender and the recipient.
   Many hosting providers block the usual mail ports, see [.env.example](.env.example).
 
+Alerts contain the address of the target, but never a login or parameters from a URL.
 After a change run `docker compose up -d`.
 
 ## Run on a server

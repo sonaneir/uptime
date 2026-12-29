@@ -63,15 +63,15 @@ func createMonitor(t *testing.T, store *storage.Store, target string, interval, 
 
 type chanSender chan string
 
-func (c chanSender) Send(_ context.Context, text string) error {
-	c <- text
+func (c chanSender) Send(_ context.Context, alert notify.Alert) error {
+	c <- alert.Title()
 	return nil
 }
 
 // brokenSender never delivers anything and does not even answer.
 type brokenSender struct{}
 
-func (brokenSender) Send(ctx context.Context, _ string) error {
+func (brokenSender) Send(ctx context.Context, _ notify.Alert) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
@@ -113,9 +113,9 @@ func TestRunAlertsAboutOutage(t *testing.T) {
 		})
 	}()
 
-	assert.Contains(t, receive(t, alerts, "the first alert"), "DOWN: Site")
+	assert.Contains(t, receive(t, alerts, "the first alert"), "Site is down")
 	up.Store(true)
-	assert.Contains(t, receive(t, alerts, "the second alert"), "UP: Site")
+	assert.Contains(t, receive(t, alerts, "the second alert"), "Site is up again")
 
 	cancel()
 	require.NoError(t, receive(t, done, "the shutdown"))

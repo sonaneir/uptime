@@ -23,9 +23,9 @@ type Store interface {
 	RetryNotification(ctx context.Context, id int64, delay time.Duration) error
 }
 
-// Sender delivers a text message to the owner.
+// Sender delivers an alert to the owner.
 type Sender interface {
-	Send(ctx context.Context, text string) error
+	Send(ctx context.Context, alert Alert) error
 }
 
 // Notifier sends the queued notifications of one channel and retries failed ones.
@@ -75,7 +75,7 @@ func (n *Notifier) sendPending(ctx context.Context) error {
 
 // deliver sends one notification and saves the outcome.
 func (n *Notifier) deliver(ctx context.Context, p monitor.Notification) error {
-	sendErr := n.sender.Send(ctx, message(p))
+	sendErr := n.sender.Send(ctx, newAlert(p))
 	if sendErr == nil {
 		// Save the outcome even during shutdown, or the message is sent again after a restart.
 		return n.store.MarkNotificationSent(context.WithoutCancel(ctx), p.ID)
