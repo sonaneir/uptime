@@ -1,4 +1,4 @@
-# Copy this file to monitors.yaml and list your own targets.
+# Copy this file to monitors.yaml, list your own targets and run: uptime apply -f monitors.yaml
 # Defaults: interval 60s, timeout 10s, failure_threshold 3, recovery_threshold 2.
 monitors:
   - name: Website

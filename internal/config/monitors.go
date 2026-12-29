@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"io"
+	"os"
 
 	"github.com/spf13/viper"
 
@@ -10,11 +12,26 @@ import (
 
 // LoadMonitors reads and validates the monitors file.
 func LoadMonitors(path string) ([]monitor.Monitor, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("read monitors file: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+
+	monitors, err := ReadMonitors(file)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+
+	return monitors, nil
+}
+
+// ReadMonitors is LoadMonitors for a file that is already open.
+func ReadMonitors(r io.Reader) ([]monitor.Monitor, error) {
 	v := viper.New()
-	v.SetConfigFile(path)
 	v.SetConfigType("yaml")
 
-	if err := v.ReadInConfig(); err != nil {
+	if err := v.ReadConfig(r); err != nil {
 		return nil, fmt.Errorf("read monitors file: %w", err)
 	}
 
@@ -24,13 +41,8 @@ func LoadMonitors(path string) ([]monitor.Monitor, error) {
 
 	// UnmarshalExact rejects unknown fields, so a typo does not silently become a default.
 	if err := v.UnmarshalExact(&file); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse monitors: %w", err)
 	}
 
-	monitors, err := monitor.FromInputs(file.Monitors)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-
-	return monitors, nil
+	return monitor.FromInputs(file.Monitors)
 }

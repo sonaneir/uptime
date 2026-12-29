@@ -38,16 +38,19 @@ func main() {
 }
 
 func command(ctx context.Context, args []string) error {
-	if args[0] != "token" {
-		return fmt.Errorf("unknown command %q", args[0])
-	}
+	switch args[0] {
+	case "apply":
+		return applyCommand(ctx, args[1:], os.Stdin, os.Stdout)
+	case "token":
+		cfg, err := config.Load()
+		if err != nil {
+			return err
+		}
 
-	cfg, err := config.Load()
-	if err != nil {
-		return err
+		return tokenCommand(ctx, cfg, args[1:], os.Stdout)
+	default:
+		return fmt.Errorf("unknown command %q, use apply or token", args[0])
 	}
-
-	return tokenCommand(ctx, cfg, args[1:], os.Stdout)
 }
 
 func start(ctx context.Context) error {
