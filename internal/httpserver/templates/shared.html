@@ -20,9 +20,13 @@
 <aside>
   {{template "logo"}}
   <nav>
-    <a href="/admin" aria-current="page">
+    <a href="/admin"{{if eq . "monitors"}} aria-current="page"{{end}}>
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
       <span>Monitors</span>
+    </a>
+    <a href="/admin/incidents"{{if eq . "incidents"}} aria-current="page"{{end}}>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4M12 17v.01"/></svg>
+      <span>Incidents</span>
     </a>
     <a class="end" href="/">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>
