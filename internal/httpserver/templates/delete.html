@@ -1,0 +1,21 @@
+{{template "admin-head" "Delete a monitor"}}
+<body>
+  <main>
+    <div class="panel">
+      <h1>Delete {{.Name}}?</h1>
+      <p><strong>Its whole history goes with it:</strong> checks, incidents and unsent alerts. This cannot be undone.</p>
+      {{if .Enabled}}<p>Turn it off instead to stop the checks and keep the history.</p>{{end}}
+      <div class="actions">
+        <form method="post" action="/admin/monitors/{{.ID}}/delete"><button class="button danger">Delete for good</button></form>
+        {{if .Enabled -}}
+        <form method="post" action="/admin/monitors/{{.ID}}/enabled">
+          <input type="hidden" name="enabled" value="false">
+          <button class="button outline">Turn off</button>
+        </form>
+        {{- end}}
+        <a class="button outline" href="/admin">Cancel</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -14,11 +14,10 @@ const requestTimeout = 10 * time.Second
 // Store is everything that the endpoints need from the database.
 type Store interface {
 	TokenChecker
-	MonitorStore
 	HistoryStore
 	MaintenanceStore
 	StatusStore
-	SessionStore
+	AdminStore
 }
 
 // NewHandler returns the routes of the service. It calls changed after every change of the monitors.
@@ -46,7 +45,7 @@ func NewHandler(store Store, adminPasswordHash string, changed func()) http.Hand
 	r.Get("/static/{file}", handleStatic)
 
 	if adminPasswordHash != "" {
-		r.Route(adminPath, newAdminHandler(store, adminPasswordHash).routes)
+		r.Route(adminPath, newAdminHandler(store, adminPasswordHash, changed).routes)
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {

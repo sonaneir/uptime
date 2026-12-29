@@ -62,48 +62,58 @@ type Incident struct {
 	ResolvedAt *time.Time
 }
 
-// Validate returns an error for the first invalid field.
+// FieldError tells which field is wrong. Field has the name from the monitors file.
+type FieldError struct {
+	Field string
+	Err   error
+}
+
+func (e *FieldError) Error() string { return e.Err.Error() }
+
+func (e *FieldError) Unwrap() error { return e.Err }
+
+// Validate returns a FieldError for the first invalid field.
 func (m Monitor) Validate() error {
 	if m.Name == "" {
-		return errors.New("name must not be empty")
+		return &FieldError{"name", errors.New("name must not be empty")}
 	}
 
 	if m.Target == "" {
-		return errors.New("target must not be empty")
+		return &FieldError{"target", errors.New("target must not be empty")}
 	}
 
 	switch m.Type {
 	case TypeHTTP, TypeTCP, TypeDNS, TypeTLS:
 	default:
-		return fmt.Errorf("type %q: %w", m.Type, ErrUnknownType)
+		return &FieldError{"type", fmt.Errorf("type %q: %w", m.Type, ErrUnknownType)}
 	}
 
 	if err := validateTarget(m.Type, m.Target); err != nil {
-		return fmt.Errorf("target %q: %w", m.Target, err)
+		return &FieldError{"target", fmt.Errorf("target %q: %w", m.Target, err)}
 	}
 
 	if m.Interval <= 0 {
-		return errors.New("interval must be positive")
+		return &FieldError{"interval", errors.New("interval must be positive")}
 	}
 
 	if m.Timeout <= 0 {
-		return errors.New("timeout must be positive")
+		return &FieldError{"timeout", errors.New("timeout must be positive")}
 	}
 
 	if m.Timeout >= m.Interval {
-		return fmt.Errorf("timeout %s, interval %s: %w", m.Timeout, m.Interval, ErrTimeoutTooLong)
+		return &FieldError{"timeout", fmt.Errorf("timeout %s, interval %s: %w", m.Timeout, m.Interval, ErrTimeoutTooLong)}
 	}
 
 	if m.FailureThreshold < 1 {
-		return errors.New("failure threshold must be at least 1")
+		return &FieldError{"failure_threshold", errors.New("failure threshold must be at least 1")}
 	}
 
 	if m.RecoveryThreshold < 1 {
-		return errors.New("recovery threshold must be at least 1")
+		return &FieldError{"recovery_threshold", errors.New("recovery threshold must be at least 1")}
 	}
 
 	if m.CertExpiryDays < 0 {
-		return errors.New("certificate expiry days must not be negative")
+		return &FieldError{"cert_expiry_days", errors.New("certificate expiry days must not be negative")}
 	}
 
 	return nil

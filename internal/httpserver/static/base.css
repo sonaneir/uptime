@@ -11,6 +11,8 @@
   --down: light-dark(#cf3237, #b92c32);
   --maintenance: light-dark(#3355d1, #93a8ff);
   --border: light-dark(#8b90a6, #6b7089);
+  --ok: light-dark(#23805a, #5cc795);
+  --on: light-dark(#2a8a5f, #2f9e6c);
   --error: light-dark(#cf3237, #ff7b7f);
 }
 

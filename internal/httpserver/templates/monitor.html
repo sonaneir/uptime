@@ -1,0 +1,30 @@
+{{template "admin-head" .Title}}
+<body>
+  <main>
+    <form class="panel form" method="post" action="{{.Action}}">
+      <h1>{{.Title}}</h1>
+      <div class="fields">
+        {{range .Fields -}}
+        <div class="{{.Class}}">
+          <label for="{{.Name}}">{{.Label}}</label>
+          {{if .Options -}}
+          <select id="{{.Name}}" name="{{.Name}}">
+            {{$value := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $value}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          {{- else -}}
+          <input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off" aria-describedby="{{.Name}}-hint"
+            {{- if .Number}} inputmode="numeric"{{end}}{{if .Required}} required{{end}}{{if .Error}} aria-invalid="true" autofocus{{end}}>
+          {{- end}}
+          {{if .Error}}<p class="error" id="{{.Name}}-hint">{{.Error}}</p>
+          {{- else if .Hint}}<p class="hint" id="{{.Name}}-hint">{{.Hint}}</p>{{end}}
+        </div>
+        {{end}}
+      </div>
+      <div class="actions">
+        <button class="button">{{.Submit}}</button>
+        <a class="button outline" href="/admin">Cancel</a>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
