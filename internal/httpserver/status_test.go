@@ -53,7 +53,7 @@ func TestStatusIsPublicWithoutDetails(t *testing.T) {
 	assert.Equal(t, http.StatusOK, page.Code)
 	assert.Equal(t, "text/html; charset=utf-8", page.Header().Get("Content-Type"))
 	assert.Contains(t, page.Header().Get("Content-Security-Policy"), "default-src 'none'")
-	assert.Contains(t, page.Body.String(), "1 of 1 services down")
+	assert.Contains(t, page.Body.String(), "0 of 1 services are up")
 	assert.Contains(t, page.Body.String(), "&lt;b&gt;Site&lt;/b&gt;", "the name must be escaped")
 
 	api := get(t, handler, "/api/v1/status")
@@ -142,27 +142,60 @@ func TestStatusPageAssets(t *testing.T) {
 }
 
 func TestStatusPageSummary(t *testing.T) {
-	status := func(states ...monitor.State) []monitor.Status {
-		var statuses []monitor.Status
-		for _, s := range states {
-			statuses = append(statuses, monitor.Status{Name: "x", State: s})
-		}
-		return statuses
-	}
+	const up, down, planned, unknown = monitor.StateUp, monitor.StateDown, monitor.StateMaintenance, monitor.StateUnknown
 
 	tests := []struct {
-		want     string
-		statuses []monitor.Status
+		want   string
+		states []monitor.State
 	}{
 		{"No data yet", nil},
-		{"No data yet", status(monitor.StateUnknown)},
-		{"All systems operational", status(monitor.StateUp, monitor.StateUnknown)},
-		{"Maintenance in progress", status(monitor.StateUp, monitor.StateMaintenance)},
-		{"1 of 3 services down", status(monitor.StateUp, monitor.StateMaintenance, monitor.StateDown)},
+		{"No data yet", []monitor.State{unknown}},
+		{"Everything is up", []monitor.State{up, unknown}},
+		{"1 of 2 services are up", []monitor.State{up, planned}},
+		{"1 of 3 services are up", []monitor.State{up, planned, down}},
 	}
 
 	for _, tt := range tests {
-		assert.Equal(t, tt.want, newStatusPage(tt.statuses, time.Now()).Summary)
+		var statuses []monitor.Status
+		for _, s := range tt.states {
+			statuses = append(statuses, monitor.Status{State: s})
+		}
+		assert.Equal(t, tt.want, newStatusPage(statuses, time.Now()).Summary, tt.states)
+	}
+}
+
+func TestStatusPageOrder(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	statuses := []monitor.Status{
+		{Name: "site", State: monitor.StateUp, Days: []monitor.Day{{Checks: 200, Successful: 199}}},
+		{Name: "new", State: monitor.StateUnknown},
+		{Name: "mail", State: monitor.StateMaintenance, Until: now.Add(time.Hour)},
+		{Name: "db", State: monitor.StateDown, Since: now.Add(-125 * time.Minute)},
+		{Name: "api", State: monitor.StateDown, Since: now},
+	}
+
+	var got []string
+	for _, c := range newStatusPage(statuses, now).Cards {
+		got = append(got, c.Name+": "+c.Value+", "+c.Note)
+	}
+	assert.Equal(t, []string{
+		"db: Down, for 2 h 5 min",
+		"api: Down, for less than a minute",
+		"mail: Maintenance, planned until 29 Dec, 13:00 UTC",
+		"site: 99.5%, uptime in 30 days",
+		"new: No data, waiting for the first check",
+	}, got)
+	assert.Equal(t, "site", statuses[0].Name, "the shared statuses must keep their order")
+}
+
+func TestDurationText(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		59 * time.Second: "less than a minute",
+		59 * time.Minute: "59 min",
+		24 * time.Hour:   "1 d 0 h",
+		75 * time.Hour:   "3 d 3 h",
+	} {
+		assert.Equal(t, want, durationText(d))
 	}
 }
 

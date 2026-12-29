@@ -20,7 +20,9 @@ const (
 type Status struct {
 	Name  string
 	State State
-	Days  []Day // from old to new, a day without checks is included too
+	Since time.Time // start of the outage when the state is down
+	Until time.Time // end of the planned work when the state is maintenance
+	Days  []Day     // from old to new, a day without checks is included too
 }
 
 // Day counts the checks of one UTC day. Checks during maintenance are left out.

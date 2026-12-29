@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/sonaneir/uptime/internal/monitor"
@@ -70,20 +71,20 @@ func writePageError(w http.ResponseWriter, r *http.Request, err error) {
 // statusPage is the data of templates/status.html.
 type statusPage struct {
 	Summary   string
-	Level     string // CSS class
-	Monitors  []statusRow
+	Cards     []statusCard
 	UpdatedAt time.Time
 }
 
-type statusRow struct {
+type statusCard struct {
 	Name   string
-	State  string
-	Level  string
+	Level  string // CSS class
+	Value  string // the big text of the card
+	Note   string
 	Uptime string
-	Days   []statusBar
+	Days   []statusCell
 }
 
-type statusBar struct {
+type statusCell struct {
 	Level string
 	Title string
 }
@@ -98,49 +99,77 @@ func (h *statusHandler) page(w http.ResponseWriter, r *http.Request) {
 	writePage(w, r, "status.html", newStatusPage(statuses, updatedAt))
 }
 
-func newStatusPage(statuses []monitor.Status, updatedAt time.Time) statusPage {
-	page := statusPage{UpdatedAt: updatedAt.UTC(), Monitors: make([]statusRow, 0, len(statuses))}
-	count := make(map[monitor.State]int)
+func newStatusPage(statuses []monitor.Status, now time.Time) statusPage {
+	page := statusPage{Summary: summary(statuses), UpdatedAt: now.UTC(), Cards: make([]statusCard, 0, len(statuses))}
 
-	for _, s := range statuses {
-		count[s.State]++
+	// The statuses are shared between requests, so a copy is sorted. The sort keeps the order inside a group.
+	sorted := slices.Clone(statuses)
+	slices.SortStableFunc(sorted, func(a, b monitor.Status) int { return urgency(a.State) - urgency(b.State) })
 
-		row := statusRow{Name: s.Name, Uptime: uptimeText(s.Total())}
-		row.State, row.Level = stateView(s.State)
-		for _, d := range s.Days {
-			row.Days = append(row.Days, statusBar{
-				Level: dayLevel(d),
-				Title: d.Date.Format("2 Jan 2006") + ": " + uptimeText(d),
-			})
-		}
-		page.Monitors = append(page.Monitors, row)
-	}
-
-	switch {
-	case count[monitor.StateDown] > 0:
-		page.Summary, page.Level = fmt.Sprintf("%d of %d services down", count[monitor.StateDown], len(statuses)), "bad"
-	case count[monitor.StateMaintenance] > 0:
-		page.Summary, page.Level = "Maintenance in progress", "maintenance"
-	case count[monitor.StateUp] == 0:
-		page.Summary, page.Level = "No data yet", "none"
-	default:
-		page.Summary, page.Level = "All systems operational", "good"
+	for _, s := range sorted {
+		page.Cards = append(page.Cards, newStatusCard(s, now))
 	}
 
 	return page
 }
 
-func stateView(s monitor.State) (text, level string) {
+// urgency puts the services that need attention first.
+func urgency(s monitor.State) int {
 	switch s {
-	case monitor.StateUp:
-		return "Operational", "good"
 	case monitor.StateDown:
-		return "Down", "bad"
+		return 0
 	case monitor.StateMaintenance:
-		return "Maintenance", "maintenance"
+		return 1
 	default:
-		return "No data", "none"
+		return 2
 	}
+}
+
+// summary leaves out services without data: nobody knows yet whether they are up.
+func summary(statuses []monitor.Status) string {
+	up, known := 0, 0
+	for _, s := range statuses {
+		if s.State == monitor.StateUp {
+			up++
+		}
+		if s.State != monitor.StateUnknown {
+			known++
+		}
+	}
+
+	switch {
+	case known == 0:
+		return "No data yet"
+	case up == known:
+		return "Everything is up"
+	default:
+		return fmt.Sprintf("%d of %d services are up", up, known)
+	}
+}
+
+func newStatusCard(s monitor.Status, now time.Time) statusCard {
+	card := statusCard{Name: s.Name, Uptime: uptimeText(s.Total())}
+
+	switch s.State {
+	case monitor.StateDown:
+		card.Level, card.Value, card.Note = "down", "Down", "for "+durationText(now.Sub(s.Since))
+	case monitor.StateMaintenance:
+		card.Level, card.Value = "maintenance", "Maintenance"
+		card.Note = "planned until " + s.Until.Format("2 Jan, 15:04 UTC")
+	case monitor.StateUp:
+		card.Level, card.Value, card.Note = "up", card.Uptime, "uptime in 30 days"
+	default:
+		card.Level, card.Value, card.Note = "unknown", "No data", "waiting for the first check"
+	}
+
+	for _, d := range s.Days {
+		card.Days = append(card.Days, statusCell{
+			Level: dayLevel(d),
+			Title: d.Date.Format("2 Jan 2006") + ": " + uptimeText(d),
+		})
+	}
+
+	return card
 }
 
 func dayLevel(d monitor.Day) string {
@@ -165,4 +194,20 @@ func uptimeText(d monitor.Day) string {
 	}
 
 	return fmt.Sprintf("%.4g%%", uptime)
+}
+
+// durationText returns the two largest units, for example "2 h 5 min".
+func durationText(d time.Duration) string {
+	days, hours, minutes := int(d.Hours())/24, int(d.Hours())%24, int(d.Minutes())%60
+
+	switch {
+	case days > 0:
+		return fmt.Sprintf("%d d %d h", days, hours)
+	case hours > 0:
+		return fmt.Sprintf("%d h %d min", hours, minutes)
+	case minutes > 0:
+		return fmt.Sprintf("%d min", minutes)
+	default:
+		return "less than a minute"
+	}
 }

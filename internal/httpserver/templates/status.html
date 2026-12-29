@@ -12,36 +12,30 @@
 </head>
 <body>
   <main>
-    <h1>Status</h1>
-
     {{/* HTMX loads this page again and replaces only this block. Without JavaScript the page still works. */ -}}
     <div id="status" hx-get="/" hx-trigger="every 30s" hx-select="#status" hx-swap="outerHTML">
-      <p class="summary {{.Level}}"><span class="dot"></span>{{.Summary}}</p>
+      <header>
+        <h1>{{.Summary}}</h1>
+        <p>Updated <time datetime="{{.UpdatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.UpdatedAt.Format "15:04:05 UTC"}}</time></p>
+      </header>
 
-      {{if .Monitors -}}
-      <ul class="monitors">
-        {{range .Monitors -}}
-        <li>
-          <div class="row">
-            <h2>{{.Name}}</h2>
-            <span class="state {{.Level}}">{{.State}}</span>
-          </div>
+      {{if .Cards -}}
+      <ul>
+        {{range .Cards -}}
+        <li class="{{.Level}}">
+          <h2>{{.Name}}</h2>
+          <strong>{{.Value}}</strong>
+          <p>{{.Note}}</p>
           <div class="days" role="img" aria-label="Uptime over the last 30 days: {{.Uptime}}">
             {{range .Days}}<span class="{{.Level}}" title="{{.Title}}"></span>{{end}}
-          </div>
-          <div class="row legend">
-            <span>30 days ago</span>
-            <span>{{if ne .Uptime "no data"}}{{.Uptime}} uptime{{else}}No data{{end}}</span>
-            <span>Today</span>
           </div>
         </li>
         {{- end}}
       </ul>
+      <footer>Each square is one day (UTC), the last one is today.</footer>
       {{- else -}}
-      <p class="empty">There are no monitors yet.</p>
+      <p>There are no monitors yet.</p>
       {{- end}}
-
-      <p class="updated">Updated <time datetime="{{.UpdatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.UpdatedAt.Format "2 Jan 2006, 15:04:05 UTC"}}</time></p>
     </div>
   </main>
 </body>
