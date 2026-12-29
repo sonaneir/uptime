@@ -1,7 +1,8 @@
 {{template "admin-head" .Title}}
-<body>
+<body class="app">
+  {{template "admin-nav"}}
   <main>
-    <form class="panel form" method="post" action="{{.Action}}">
+    <form class="card panel" method="post" action="{{.Action}}">
       <h1>{{.Title}}</h1>
       <div class="fields">
         {{range .Fields -}}

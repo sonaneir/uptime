@@ -1,19 +1,17 @@
 :root {
   color-scheme: light dark;
-  --page: light-dark(#eceef4, #13141b);
-  --card: light-dark(#ffffff, #1d1f2a);
-  --text: light-dark(#191b2a, #eceef8);
-  --muted: light-dark(#5d6178, #9a9fb8);
-  --good: light-dark(#7fcfa8, #2f7f5d);
-  --partial: light-dark(#f5b942, #d99a22);
-  --bad: light-dark(#e5484d, #f2555a);
-  --none: light-dark(#e6e8f0, #2c2f3d);
-  --down: light-dark(#cf3237, #b92c32);
-  --maintenance: light-dark(#3355d1, #93a8ff);
-  --border: light-dark(#8b90a6, #6b7089);
-  --ok: light-dark(#23805a, #5cc795);
-  --on: light-dark(#2a8a5f, #2f9e6c);
-  --error: light-dark(#cf3237, #ff7b7f);
+  --page: light-dark(#f7f8f9, #0f1114);
+  --card: light-dark(#ffffff, #16191d);
+  --hover: light-dark(#eef0f2, #1e2228);
+  --line: light-dark(#e1e4e8, #282d34);
+  --border: light-dark(#8a929e, #646c78); /* controls need more contrast than cards */
+  --text: light-dark(#14171c, #e8eaed);
+  --muted: light-dark(#5b636e, #949ca8);
+  --up: light-dark(#1a7f4b, #4cc38a);
+  --down: light-dark(#c62a2f, #ff6b6f);
+  --maintenance: light-dark(#2f5bd0, #8aa6ff);
+  --good: light-dark(#3fa56f, #2f8a5b);
+  --partial: #d9921a;
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -21,10 +19,22 @@
 body {
   background: var(--page);
   color: var(--text);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The page uses the whole width, and the space at the edges grows with the screen. */
-main { padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 96px); }
+h1 { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+h2 { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 
-h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.2; letter-spacing: -0.02em; }
+.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.logo { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.logo .icon { color: var(--up); }
+
+.card { border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+
+/* The state is a coloured dot and a word, so it does not depend on the colour alone. */
+.state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.up .state { color: var(--up); }
+.down .state { color: var(--down); }
+.maintenance .state { color: var(--maintenance); }

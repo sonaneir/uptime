@@ -17,9 +17,10 @@ import (
 // adminMonitor is one row of the list.
 type adminMonitor struct {
 	monitor.Monitor
-	Level string // CSS class
-	State string
-	Every string
+	Level  string // CSS class
+	State  string
+	Uptime string // empty when there are no checks
+	Every  string
 }
 
 func (h *adminHandler) monitors(w http.ResponseWriter, r *http.Request) {
@@ -35,26 +36,33 @@ func (h *adminHandler) monitors(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writePage(w, r, http.StatusOK, "admin.html", newAdminMonitors(monitors, states))
+	// The days are counted for the status page anyway, so its copy is used. The states above are always fresh.
+	statuses, _, err := h.status.current(r.Context())
+	if err != nil {
+		writePageError(w, r, err)
+		return
+	}
+
+	uptimes := make(map[int64]string, len(statuses))
+	for _, s := range statuses {
+		if total := s.Total(); total.Checks > 0 {
+			uptimes[s.ID] = uptimeText(total)
+		}
+	}
+
+	writePage(w, r, http.StatusOK, "admin.html", newAdminMonitors(monitors, states, uptimes))
 }
 
 // newAdminMonitors puts the monitors that are down first and the disabled ones last.
-func newAdminMonitors(monitors []monitor.Monitor, states map[int64]monitor.State) []adminMonitor {
+func newAdminMonitors(monitors []monitor.Monitor, states map[int64]monitor.State, uptimes map[int64]string) []adminMonitor {
 	rows := make([]adminMonitor, 0, len(monitors))
 	for _, m := range monitors {
 		row := adminMonitor{Monitor: m, Every: intervalText(m.Interval)}
-
-		switch state := states[m.ID]; {
-		case !m.Enabled:
+		if m.Enabled {
+			row.Level, row.State = stateText(states[m.ID])
+			row.Uptime = uptimes[m.ID]
+		} else {
 			row.Level, row.State = "off", "Off"
-		case state == monitor.StateUp:
-			row.Level, row.State = "up", "Up"
-		case state == monitor.StateDown:
-			row.Level, row.State = "down", "Down"
-		case state == monitor.StateMaintenance:
-			row.Level, row.State = "maintenance", "Maintenance"
-		default:
-			row.Level, row.State = "unknown", "No data"
 		}
 
 		rows = append(rows, row)

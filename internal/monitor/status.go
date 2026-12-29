@@ -18,6 +18,7 @@ const (
 
 // Status is the public view of a monitor. It holds no target and no error text.
 type Status struct {
+	ID    int64
 	Name  string
 	State State
 	Since time.Time // start of the outage when the state is down

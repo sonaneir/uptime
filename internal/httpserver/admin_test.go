@@ -144,7 +144,7 @@ func TestAdminRejectsOtherSites(t *testing.T) {
 }
 
 func TestAdminChecksOnePasswordAtATime(t *testing.T) {
-	h := newAdminHandler(nil, "", nil)
+	h := newAdminHandler(nil, nil, "", nil)
 	h.checking <- struct{}{}
 
 	rec := httptest.NewRecorder()

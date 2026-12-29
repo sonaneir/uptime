@@ -1,0 +1,37 @@
+{{define "logo"}}<div class="logo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Uptime Wink</div>{{end}}
+
+{{define "admin-head" -}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <title>{{.}} · Uptime Wink</title>
+  <link rel="stylesheet" href="{{asset "base.css"}}">
+  <link rel="stylesheet" href="{{asset "admin.css"}}">
+  <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+  <script src="{{asset "htmx.min.js"}}" defer></script>
+</head>
+{{- end}}
+
+{{define "admin-nav" -}}
+<aside>
+  {{template "logo"}}
+  <nav>
+    <a href="/admin" aria-current="page">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+      <span>Monitors</span>
+    </a>
+    <a class="end" href="/">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>
+      <span>Status page</span>
+    </a>
+    <form method="post" action="/admin/logout"><button>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>
+      <span>Sign out</span>
+    </button></form>
+  </nav>
+</aside>
+{{- end}}

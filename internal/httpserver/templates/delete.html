@@ -1,7 +1,8 @@
 {{template "admin-head" "Delete a monitor"}}
-<body>
+<body class="app">
+  {{template "admin-nav"}}
   <main>
-    <div class="panel">
+    <div class="card panel">
       <h1>Delete {{.Name}}?</h1>
       <p><strong>Its whole history goes with it:</strong> checks, incidents and unsent alerts. This cannot be undone.</p>
       {{if .Enabled}}<p>Turn it off instead to stop the checks and keep the history.</p>{{end}}

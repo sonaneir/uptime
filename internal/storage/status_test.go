@@ -58,10 +58,10 @@ func TestStatuses(t *testing.T) {
 		return days
 	}
 	assert.Equal(t, []monitor.Status{
-		{Name: "up", State: monitor.StateUp, Days: days([2]int{2, 1}, [2]int{}, [2]int{1, 1})},
-		{Name: "down", State: monitor.StateDown, Since: now, Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
-		{Name: "planned", State: monitor.StateMaintenance, Until: now.Add(time.Hour), Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
-		{Name: "new", State: monitor.StateUnknown, Days: days([2]int{}, [2]int{}, [2]int{})},
+		{ID: up, Name: "up", State: monitor.StateUp, Days: days([2]int{2, 1}, [2]int{}, [2]int{1, 1})},
+		{ID: down, Name: "down", State: monitor.StateDown, Since: now, Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
+		{ID: planned, Name: "planned", State: monitor.StateMaintenance, Until: now.Add(time.Hour), Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
+		{ID: fresh, Name: "new", State: monitor.StateUnknown, Days: days([2]int{}, [2]int{}, [2]int{})},
 	}, statuses)
 
 	// After the window the monitor is back to normal.

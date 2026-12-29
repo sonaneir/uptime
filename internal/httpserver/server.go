@@ -45,7 +45,7 @@ func NewHandler(store Store, adminPasswordHash string, changed func()) http.Hand
 	r.Get("/static/{file}", handleStatic)
 
 	if adminPasswordHash != "" {
-		r.Route(adminPath, newAdminHandler(store, adminPasswordHash, changed).routes)
+		r.Route(adminPath, newAdminHandler(store, status, adminPasswordHash, changed).routes)
 	}
 
 	r.Route("/api/v1", func(r chi.Router) {
