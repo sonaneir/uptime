@@ -94,7 +94,7 @@ func TestMaintenanceWindowsRequireToken(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), method, "/api/v1/maintenance-windows", nil)
-		NewHandler(nil, nil).ServeHTTP(rec, req)
+		NewHandler(nil, "", nil).ServeHTTP(rec, req)
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, method)
 	}
 }

@@ -91,7 +91,8 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 		wg.Go(func() { notify.New(store, channel, sender).Run(ctx) })
 	}
 
-	server := &http.Server{Handler: httpserver.NewHandler(store, reload.notify), ReadHeaderTimeout: readHeaderTimeout}
+	handler := httpserver.NewHandler(store, cfg.AdminPasswordHash, reload.notify)
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
 

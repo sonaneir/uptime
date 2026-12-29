@@ -139,6 +139,20 @@ The page at `/` needs no login: http://localhost:8080 after the quick start. It 
 monitors, so choose names that visitors may see. The same data is at `GET /api/v1/status`.
 Checks during maintenance are not counted in the uptime.
 
+## Admin page
+
+The page at `/admin` shows all monitors with their addresses. It is off until you set a password:
+
+1. Choose a password of at least 12 characters. The command prints a line with its hash:
+
+   ```bash
+   docker compose run --rm --no-deps uptime password
+   ```
+
+2. Put the line into `.env`, with the single quotes, and run `docker compose up -d`.
+
+A new password signs out every browser.
+
 ## Monitors
 
 | Request | What it does |
