@@ -86,7 +86,8 @@ func TestIncidentLifecycle(t *testing.T) {
 	require.Len(t, queue, 1)
 	opened := queue[0]
 	assert.Equal(t, monitor.Notification{
-		ID: opened.ID, Event: monitor.EventOpened, MonitorName: "site", Reason: "timeout", StartedAt: startedAt,
+		ID: opened.ID, Event: monitor.EventOpened, MonitorName: "site", Target: "https://example.com",
+		Reason: "timeout", StartedAt: startedAt,
 	}, opened)
 
 	require.NoError(t, store.ResolveIncident(t.Context(), id, resolvedAt))

@@ -180,7 +180,7 @@ func TestStatusPageOrder(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		"db: Down, for 2 h 5 min",
-		"api: Down, for less than a minute",
+		"api: Down, for 0 s",
 		"mail: Maintenance, until 13:00 UTC",
 		"site: 99.5%, uptime in 30 days",
 		"new: No data, waiting for the first check",
@@ -193,17 +193,6 @@ func TestUntilText(t *testing.T) {
 
 	assert.Equal(t, "23:59 UTC", untilText(now.Add(11*time.Hour+59*time.Minute), now))
 	assert.Equal(t, "30 Dec, 00:00 UTC", untilText(now.Add(12*time.Hour), now))
-}
-
-func TestDurationText(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		59 * time.Second: "less than a minute",
-		59 * time.Minute: "59 min",
-		24 * time.Hour:   "1 d 0 h",
-		75 * time.Hour:   "3 d 3 h",
-	} {
-		assert.Equal(t, want, durationText(d))
-	}
 }
 
 func TestDayLevel(t *testing.T) {

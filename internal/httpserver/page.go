@@ -152,7 +152,7 @@ func newStatusCard(s monitor.Status, now time.Time) statusCard {
 
 	switch s.State {
 	case monitor.StateDown:
-		card.Level, card.Value, card.Note = "down", "Down", "for "+durationText(now.Sub(s.Since))
+		card.Level, card.Value, card.Note = "down", "Down", "for "+monitor.DurationText(now.Sub(s.Since))
 	case monitor.StateMaintenance:
 		card.Level, card.Value = "maintenance", "Maintenance"
 		card.Note = "until " + untilText(s.Until, now)
@@ -203,20 +203,4 @@ func untilText(until, now time.Time) string {
 	}
 
 	return until.UTC().Format("2 Jan, 15:04 UTC")
-}
-
-// durationText returns the two largest units, for example "2 h 5 min".
-func durationText(d time.Duration) string {
-	days, hours, minutes := int(d.Hours())/24, int(d.Hours())%24, int(d.Minutes())%60
-
-	switch {
-	case days > 0:
-		return fmt.Sprintf("%d d %d h", days, hours)
-	case hours > 0:
-		return fmt.Sprintf("%d h %d min", hours, minutes)
-	case minutes > 0:
-		return fmt.Sprintf("%d min", minutes)
-	default:
-		return "less than a minute"
-	}
 }

@@ -44,7 +44,7 @@ func (q *fakeQueue) RetryNotification(_ context.Context, _ int64, delay time.Dur
 
 type senderFunc func() error
 
-func (f senderFunc) Send(context.Context, string) error { return f() }
+func (f senderFunc) Send(context.Context, Alert) error { return f() }
 
 func TestNotifierRetries(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -84,16 +84,4 @@ func TestNotifierSavesDeliveryDuringShutdown(t *testing.T) {
 
 func TestRetryDelayLimit(t *testing.T) {
 	assert.Equal(t, maxDelay, retryDelay(1000))
-}
-
-func TestMessage(t *testing.T) {
-	started := time.Date(2026, 12, 27, 14, 0, 5, 0, time.FixedZone("Kyiv", 2*60*60))
-	resolved := started.Add(5*time.Minute + 300*time.Millisecond)
-	n := monitor.Notification{Event: monitor.EventOpened, MonitorName: "Site", Reason: "timeout", StartedAt: started}
-
-	assert.Equal(t, "🔴 DOWN: Site\nReason: timeout\nSince: 2026-12-27 12:00:05 UTC", message(n))
-
-	n.Event, n.ResolvedAt = monitor.EventResolved, &resolved
-	assert.Equal(t, "🟢 UP: Site\nDown for: 5m0s\nFrom: 2026-12-27 12:00:05 UTC\n"+
-		"To: 2026-12-27 12:05:05 UTC\nReason: timeout", message(n))
 }

@@ -16,6 +16,8 @@ var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 const (
 	slackTimeout = 10 * time.Second
+	// maxSlackHeader is the longest header that Slack accepts.
+	maxSlackHeader = 150
 )
 
 // Slack sends messages to one channel through a webhook.
@@ -32,9 +34,9 @@ func NewSlack(webhookURL string) *Slack {
 	}
 }
 
-// Send delivers one text message.
-func (s *Slack) Send(ctx context.Context, text string) error {
-	body, err := json.Marshal(map[string]string{"text": slackEscaper.Replace(text)})
+// Send delivers one alert.
+func (s *Slack) Send(ctx context.Context, alert Alert) error {
+	body, err := json.Marshal(newSlackMessage(alert))
 	if err != nil {
 		return fmt.Errorf("encode slack message: %w", err)
 	}

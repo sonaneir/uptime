@@ -26,6 +26,7 @@ type Notification struct {
 	ID          int64
 	Event       Event
 	MonitorName string
+	Target      string
 	Reason      string
 	StartedAt   time.Time
 	ResolvedAt  *time.Time // nil while the incident is open

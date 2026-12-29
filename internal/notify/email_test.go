@@ -6,9 +6,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
+	"errors"
 	"io"
 	"mime"
-	"mime/quotedprintable"
+	"mime/multipart"
 	"net"
 	"net/http/httptest"
 	"net/mail"
@@ -88,7 +89,7 @@ func (s *mailServer) serve(conn net.Conn) {
 }
 
 // send delivers one message to the server and waits until the connection is closed.
-func (s *mailServer) send(t *testing.T, tlsConfig *tls.Config, password, text string) error {
+func (s *mailServer) send(t *testing.T, tlsConfig *tls.Config, password string) error {
 	t.Helper()
 
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
@@ -114,7 +115,7 @@ func (s *mailServer) send(t *testing.T, tlsConfig *tls.Config, password, text st
 		email.tlsConfig = tlsConfig
 	}
 
-	err = email.Send(t.Context(), text)
+	err = email.Send(t.Context(), downAlert)
 	require.NoError(t, listener.Close())
 	<-done
 
@@ -136,14 +137,13 @@ func newCertificate(t *testing.T) (*tls.Certificate, *tls.Config) {
 
 func TestEmailSend(t *testing.T) {
 	cert, tlsConfig := newCertificate(t)
-	const text = "🔴 DOWN: Сайт\nReason: timeout\n.\nSince: now"
 
 	for name, server := range map[string]*mailServer{
 		"STARTTLS":   {cert: cert},
 		"direct TLS": {cert: cert, directTLS: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			require.NoError(t, server.send(t, tlsConfig, "SECRET", text))
+			require.NoError(t, server.send(t, tlsConfig, "SECRET"))
 			assert.True(t, server.encrypted)
 
 			auth, err := base64.StdEncoding.DecodeString(server.auth)
@@ -161,45 +161,89 @@ func TestEmailSend(t *testing.T) {
 
 			subject, err := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject"))
 			require.NoError(t, err)
-			assert.Equal(t, "🔴 DOWN: Сайт", subject)
+			assert.Equal(t, downAlert.Title(), subject)
 
 			_, err = msg.Header.Date()
 			require.NoError(t, err)
 
-			body, err := io.ReadAll(quotedprintable.NewReader(msg.Body))
-			require.NoError(t, err)
-			// A line with a single dot ends a message in SMTP, so it is sent as two dots.
-			assert.Equal(t, strings.ReplaceAll(text, "\n.\n", "\n..\n")+"\n", strings.ReplaceAll(string(body), "\r\n", "\n"))
+			parts := readParts(t, msg)
+			require.Len(t, parts, 2)
+			assert.Equal(t, downAlert.Text()+"\n", parts["text/plain; charset=utf-8"])
+			assert.Contains(t, parts["text/html; charset=utf-8"], "A &amp; &lt;B&gt;")
 		})
 	}
 }
 
+// readParts returns the versions of the message by their type.
+func readParts(t *testing.T, msg *mail.Message) map[string]string {
+	t.Helper()
+
+	kind, params, err := mime.ParseMediaType(msg.Header.Get("Content-Type"))
+	require.NoError(t, err)
+	require.Equal(t, "multipart/alternative", kind)
+
+	parts := make(map[string]string)
+	reader := multipart.NewReader(msg.Body, params["boundary"])
+	for {
+		// NextPart also decodes quoted-printable.
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			return parts
+		}
+		require.NoError(t, err)
+
+		body, err := io.ReadAll(part)
+		require.NoError(t, err)
+		parts[part.Header.Get("Content-Type")] = strings.ReplaceAll(string(body), "\r\n", "\n")
+	}
+}
+
+func TestEmailHTML(t *testing.T) {
+	render := func(a Alert) string {
+		var page strings.Builder
+		require.NoError(t, emailTemplate.Execute(&page, a))
+		assert.NotContains(t, page.String(), "<B>", "the name must be escaped")
+		assert.NotContains(t, page.String(), "<nil>", "the reason must be escaped")
+
+		return page.String()
+	}
+
+	down := render(downAlert)
+	assert.Contains(t, down, ">Down<")
+	assert.Contains(t, down, "29 Dec 2026, 10:14:05 UTC")
+
+	up := render(upAlert)
+	assert.Contains(t, up, ">Up again<")
+	assert.Contains(t, up, "was down for 2 h 5 min")
+	assert.Contains(t, up, "29 Dec 2026, 12:19:05 UTC")
+}
+
 func TestEmailWithoutTLS(t *testing.T) {
 	server := &mailServer{}
-	require.ErrorContains(t, server.send(t, nil, "SECRET", "hello"), "STARTTLS")
+	require.ErrorContains(t, server.send(t, nil, "SECRET"), "STARTTLS")
 	assert.Empty(t, server.auth, "the password must not be sent in plain text")
 
 	server = &mailServer{}
-	require.NoError(t, server.send(t, nil, "", "hello"))
-	assert.Contains(t, server.message, "Subject: hello\r\n")
+	require.NoError(t, server.send(t, nil, ""))
+	assert.Contains(t, server.message, "multipart/alternative")
 }
 
 func TestEmailErrors(t *testing.T) {
 	cert, tlsConfig := newCertificate(t)
 
 	t.Run("wrong password", func(t *testing.T) {
-		err := (&mailServer{cert: cert, refuse: "AUTH"}).send(t, tlsConfig, "SECRET", "hello")
+		err := (&mailServer{cert: cert, refuse: "AUTH"}).send(t, tlsConfig, "SECRET")
 		require.ErrorContains(t, err, "log in: 550")
 		assert.NotContains(t, err.Error(), "SECRET")
 	})
 
 	t.Run("unknown recipient", func(t *testing.T) {
-		err := (&mailServer{refuse: "RCPT"}).send(t, nil, "", "hello")
+		err := (&mailServer{refuse: "RCPT"}).send(t, nil, "")
 		assert.ErrorContains(t, err, "recipient: 550")
 	})
 
 	t.Run("untrusted certificate", func(t *testing.T) {
-		err := (&mailServer{cert: cert}).send(t, nil, "SECRET", "hello")
+		err := (&mailServer{cert: cert}).send(t, nil, "SECRET")
 		assert.ErrorContains(t, err, "certificate")
 	})
 }
@@ -217,7 +261,7 @@ func TestEmailStopsWithContext(t *testing.T) {
 	defer cancel()
 
 	started := time.Now()
-	require.ErrorIs(t, email.Send(ctx, "hello"), context.DeadlineExceeded)
+	require.ErrorIs(t, email.Send(ctx, downAlert), context.DeadlineExceeded)
 	assert.Less(t, time.Since(started), 5*time.Second)
 }
 

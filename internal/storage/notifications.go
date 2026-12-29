@@ -31,7 +31,7 @@ func (s *Store) PendingNotifications(
 	ctx context.Context, channel monitor.Channel, limit int,
 ) ([]monitor.Notification, error) {
 	const query = `
-		SELECT n.id, n.event, m.name, i.reason, i.started_at, i.resolved_at, n.attempts
+		SELECT n.id, n.event, m.name, m.target, i.reason, i.started_at, i.resolved_at, n.attempts
 		FROM notifications n
 		JOIN incidents i ON i.id = n.incident_id
 		JOIN monitors m ON m.id = i.monitor_id
@@ -89,7 +89,7 @@ func (s *Store) RetryNotification(ctx context.Context, id int64, delay time.Dura
 func scanNotification(row pgx.CollectableRow) (monitor.Notification, error) {
 	var n monitor.Notification
 
-	if err := row.Scan(&n.ID, &n.Event, &n.MonitorName, &n.Reason, &n.StartedAt, &n.ResolvedAt, &n.Attempts); err != nil {
+	if err := row.Scan(&n.ID, &n.Event, &n.MonitorName, &n.Target, &n.Reason, &n.StartedAt, &n.ResolvedAt, &n.Attempts); err != nil {
 		return monitor.Notification{}, err
 	}
 

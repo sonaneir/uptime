@@ -23,7 +23,7 @@ func newTestSlack(t *testing.T, handler http.HandlerFunc) (*Slack, *httptest.Ser
 
 func TestSlackSend(t *testing.T) {
 	var path string
-	var body map[string]string
+	var body slackMessage
 
 	slack, _ := newTestSlack(t, func(w http.ResponseWriter, r *http.Request) {
 		path = r.URL.Path
@@ -31,9 +31,9 @@ func TestSlackSend(t *testing.T) {
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	require.NoError(t, slack.Send(t.Context(), "a < b"))
+	require.NoError(t, slack.Send(t.Context(), downAlert))
 	assert.Equal(t, "/services/SECRET", path)
-	assert.Equal(t, map[string]string{"text": "a &lt; b"}, body)
+	assert.Equal(t, newSlackMessage(downAlert), body)
 }
 
 func TestSlackRejected(t *testing.T) {
@@ -42,7 +42,7 @@ func TestSlackRejected(t *testing.T) {
 		_, _ = w.Write([]byte("no_service"))
 	})
 
-	err := slack.Send(t.Context(), "a < b")
+	err := slack.Send(t.Context(), downAlert)
 	assert.ErrorContains(t, err, "status 404: no_service")
 }
 
@@ -51,7 +51,7 @@ func TestSlackHidesURL(t *testing.T) {
 
 	server.Close()
 
-	err := slack.Send(t.Context(), "hello")
+	err := slack.Send(t.Context(), downAlert)
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "SECRET")
 }
