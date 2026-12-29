@@ -24,6 +24,7 @@ Reason: got status 503, want 200
 - **No lost alerts:** a notification is saved in the same transaction as the incident and retried until it is delivered
 - **Independent channels:** a broken channel is retried on its own and does not delay the others
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
+- **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
 - **Clean shutdown:** running checks finish and their results are saved
@@ -132,6 +133,12 @@ If Docker needs `sudo`, run the whole line with it, or it can hang on the passwo
 sudo sh -c 'docker compose exec -T db pg_dump -U uptime uptime > backup.sql'
 ```
 
+## Status page
+
+The page at `/` needs no login: http://localhost:8080 after the quick start. It shows the names of the enabled
+monitors, so choose names that visitors may see. The same data is at `GET /api/v1/status`.
+Checks during maintenance are not counted in the uptime.
+
 ## Monitors
 
 | Request | What it does |
@@ -180,7 +187,7 @@ The database allows only one open incident per monitor.
 
 The reasons behind the main decisions are in [docs/adr](docs/adr).
 
-**Stack:** Go, PostgreSQL, pgx, goose, viper, slog, testify, testcontainers, golangci-lint, Docker, GitHub Actions.
+**Stack:** Go, PostgreSQL, pgx, goose, viper, slog, testify, testcontainers, golangci-lint, HTMX, Docker, GitHub Actions.
 
 ## Development
 
@@ -193,7 +200,7 @@ golangci-lint run ./...
 
 ## Roadmap
 
-- **v0.2:** monitors in a YAML file, admin page, public status page
+- **v0.2:** monitors in a YAML file, admin page
 - **v0.3:** Prometheus metrics, Grafana dashboard, tracing, load testing
 - **v1.0:** workers in several regions, Helm chart
 

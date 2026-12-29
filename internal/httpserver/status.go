@@ -11,7 +11,7 @@ import (
 
 const (
 	statusDays = 30
-	// statusTTL is how long the status is reused. The status is public, so visitors must not load the database.
+	// statusTTL is how long the status is reused. The page is public, so visitors must not load the database.
 	statusTTL = 15 * time.Second
 )
 
@@ -20,7 +20,7 @@ type StatusStore interface {
 	Statuses(ctx context.Context, now time.Time, days int) ([]monitor.Status, error)
 }
 
-// statusHandler serves the public status.
+// statusHandler serves the public status as JSON and as a page.
 type statusHandler struct {
 	store StatusStore
 
