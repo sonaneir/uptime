@@ -21,7 +21,7 @@
   <text x="555.0" y="219" font-size="12.5" fill="#59636e">retries until delivered</text>
   <rect x="240" y="164" width="170" height="76" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
   <text x="325.0" y="198" font-size="16" fill="#1f2328" font-weight="600">Channels</text>
-  <text x="325.0" y="219" font-size="12.5" fill="#59636e">Telegram, Slack</text>
+  <text x="325.0" y="219" font-size="12.5" fill="#59636e">Telegram, Slack, email</text>
   <path d="M184 52.0L236 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
   <path d="M414 52.0L466 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>
   <path d="M644 52.0L696 52.0" stroke="#818b98" stroke-width="1.5" marker-end="url(#a)"/>

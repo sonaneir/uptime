@@ -60,11 +60,16 @@ func start(ctx context.Context) error {
 		return err
 	}
 
-	return run(ctx, cfg, newSenders(cfg))
+	senders, err := newSenders(cfg)
+	if err != nil {
+		return err
+	}
+
+	return run(ctx, cfg, senders)
 }
 
 // newSenders returns a sender for every channel that has settings.
-func newSenders(cfg config.Config) map[monitor.Channel]notify.Sender {
+func newSenders(cfg config.Config) (map[monitor.Channel]notify.Sender, error) {
 	senders := make(map[monitor.Channel]notify.Sender)
 
 	if cfg.TelegramToken != "" {
@@ -75,5 +80,19 @@ func newSenders(cfg config.Config) map[monitor.Channel]notify.Sender {
 		senders[monitor.ChannelSlack] = notify.NewSlack(cfg.SlackWebhookURL)
 	}
 
-	return senders
+	if cfg.SMTPAddr != "" {
+		email, err := notify.NewEmail(notify.EmailConfig{
+			Addr:     cfg.SMTPAddr,
+			Username: cfg.SMTPUsername,
+			Password: cfg.SMTPPassword,
+			From:     cfg.EmailFrom,
+			To:       cfg.EmailTo,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("email settings: %w", err)
+		}
+		senders[monitor.ChannelEmail] = email
+	}
+
+	return senders, nil
 }
