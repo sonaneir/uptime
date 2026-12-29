@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Swagger UI 5.36.0, copied without changes.
+internal/httpserver/static/swagger-ui* linguist-vendored -diff

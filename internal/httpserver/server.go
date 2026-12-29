@@ -42,6 +42,8 @@ func NewHandler(store Store, admin Admin, changed func()) http.Handler {
 
 	r.Get("/", status.page)
 	r.Get("/static/{file}", handleStatic)
+	r.Get("/docs", handleDocs)
+	r.Get("/openapi.yaml", handleOpenAPI)
 
 	if admin.PasswordHash != "" {
 		r.Route(adminPath, newAdminHandler(store, status, admin, changed).routes)
