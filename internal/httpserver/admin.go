@@ -31,6 +31,7 @@ type SessionStore interface {
 type AdminStore interface {
 	SessionStore
 	MonitorStore
+	HistoryStore
 	MonitorStates(ctx context.Context, now time.Time) (map[int64]monitor.State, error)
 }
 
@@ -83,6 +84,7 @@ func (h *adminHandler) routes(r chi.Router) {
 		r.Use(h.requireSession)
 		r.Get("/", h.monitors)
 		r.Post("/logout", h.logout)
+		r.Get("/incidents", h.incidents)
 		r.Get("/monitors/new", h.newMonitor)
 		r.Post("/monitors", h.createMonitor)
 		r.Get("/monitors/{id}", h.withMonitor(h.editMonitor))

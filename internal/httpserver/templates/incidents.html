@@ -1,0 +1,28 @@
+{{template "admin-head" "Incidents"}}
+<body class="app">
+  {{template "admin-nav" "incidents"}}
+  <main>
+    <header><h1>Incidents</h1></header>
+    {{if .Incidents -}}
+    <div class="card incidents">
+      <div class="columns" aria-hidden="true"><span>State</span><span>Monitor</span><span>Lasted</span></div>
+      <ul class="monitors">
+        {{range .Incidents -}}
+        <li class="{{.Level}}">
+          <span class="state">{{.State}}</span>
+          <div class="info">
+            <h2>{{.Monitor}}</h2>
+            <p>{{.Reason}} · <span>{{.Started}}</span></p>
+          </div>
+          <span>{{.Lasted}}</span>
+        </li>
+        {{- end}}
+      </ul>
+    </div>
+    {{if .Older}}<a class="button outline older" href="/admin/incidents?before={{.Older}}">Older</a>{{end}}
+    {{- else -}}
+    <p>There are no incidents.</p>
+    {{- end}}
+  </main>
+</body>
+</html>
