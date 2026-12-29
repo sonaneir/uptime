@@ -140,13 +140,13 @@ func TestAdminMonitorsOrder(t *testing.T) {
 		{ID: 3, Name: "c", Enabled: true},
 		{ID: 4, Name: "d", Enabled: true},
 		{ID: 5, Name: "e", Enabled: true},
-	}, map[int64]monitor.State{2: monitor.StateUp, 3: monitor.StateMaintenance, 4: monitor.StateDown})
+	}, map[int64]monitor.State{2: monitor.StateUp, 3: monitor.StateMaintenance, 4: monitor.StateDown}, map[int64]string{1: "100%", 2: "99.5%"})
 
 	var got []string
 	for _, row := range rows {
-		got = append(got, row.Name+" "+row.State)
+		got = append(got, row.Name+" "+row.State+" "+row.Uptime)
 	}
-	assert.Equal(t, []string{"d Down", "c Maintenance", "b Up", "e No data", "a Off"}, got)
+	assert.Equal(t, []string{"d Down ", "c Maintenance ", "b Up 99.5%", "e No data ", "a Off "}, got)
 }
 
 func TestIntervalText(t *testing.T) {

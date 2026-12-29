@@ -48,7 +48,7 @@ func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monito
 	var state monitor.State
 	var since, until *time.Time
 	_, err = pgx.ForEachRow(rows, []any{&id, &name, &state, &since, &until}, func() error {
-		status := monitor.Status{Name: name, State: state, Days: make([]monitor.Day, days)}
+		status := monitor.Status{ID: id, Name: name, State: state, Days: make([]monitor.Day, days)}
 		switch {
 		case state == monitor.StateDown && since != nil:
 			status.Since = since.UTC()

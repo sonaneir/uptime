@@ -1,7 +1,8 @@
 {{template "admin-head" "Sign in"}}
 <body>
-  <main>
-    <form class="panel" method="post" action="/admin/login">
+  <main class="sign-in">
+    {{template "logo"}}
+    <form class="card panel" method="post" action="/admin/login">
       <h1>Sign in</h1>
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required autofocus

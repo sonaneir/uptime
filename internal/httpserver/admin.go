@@ -37,13 +37,16 @@ type AdminStore interface {
 // adminHandler serves the pages where the owner manages the monitors.
 type adminHandler struct {
 	store        AdminStore
+	status       *statusHandler
 	passwordHash string
 	changed      func()
 	checking     chan struct{} // holds a value while a password is being checked
 }
 
-func newAdminHandler(store AdminStore, passwordHash string, changed func()) *adminHandler {
-	return &adminHandler{store: store, passwordHash: passwordHash, changed: changed, checking: make(chan struct{}, 1)}
+func newAdminHandler(store AdminStore, status *statusHandler, passwordHash string, changed func()) *adminHandler {
+	return &adminHandler{
+		store: store, status: status, passwordHash: passwordHash, changed: changed, checking: make(chan struct{}, 1),
+	}
 }
 
 func (h *adminHandler) routes(r chi.Router) {

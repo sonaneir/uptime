@@ -73,7 +73,9 @@ func writePageError(w http.ResponseWriter, r *http.Request, err error) {
 
 // statusPage is the data of templates/status.html.
 type statusPage struct {
+	Level     string // CSS class
 	Summary   string
+	Detail    string
 	Cards     []statusCard
 	UpdatedAt time.Time
 }
@@ -81,9 +83,9 @@ type statusPage struct {
 type statusCard struct {
 	Name   string
 	Level  string // CSS class
-	Value  string // the big text of the card
-	Note   string
+	State  string
 	Uptime string
+	Note   string
 	Days   []statusCell
 }
 
@@ -103,7 +105,8 @@ func (h *statusHandler) page(w http.ResponseWriter, r *http.Request) {
 }
 
 func newStatusPage(statuses []monitor.Status, now time.Time) statusPage {
-	page := statusPage{Summary: summary(statuses), UpdatedAt: now.UTC(), Cards: make([]statusCard, 0, len(statuses))}
+	page := statusPage{UpdatedAt: now.UTC(), Cards: make([]statusCard, 0, len(statuses))}
+	page.Level, page.Summary, page.Detail = summary(statuses)
 
 	// The statuses are shared between requests, so a copy is sorted. The sort keeps the order inside a group.
 	sorted := slices.Clone(statuses)
@@ -129,40 +132,40 @@ func urgency(s monitor.State) int {
 }
 
 // summary leaves out services without data: nobody knows yet whether they are up.
-func summary(statuses []monitor.Status) string {
-	up, known := 0, 0
+func summary(statuses []monitor.Status) (level, text, detail string) {
+	count := make(map[monitor.State]int)
 	for _, s := range statuses {
-		if s.State == monitor.StateUp {
-			up++
-		}
-		if s.State != monitor.StateUnknown {
-			known++
-		}
+		count[s.State]++
 	}
 
+	up, down, planned := count[monitor.StateUp], count[monitor.StateDown], count[monitor.StateMaintenance]
+	detail = fmt.Sprintf("%d of %d services are up", up, up+down+planned)
+
 	switch {
-	case known == 0:
-		return "No data yet"
-	case up == known:
-		return "Everything is up"
+	case down == 1:
+		return "down", "1 service is down", detail
+	case down > 1:
+		return "down", fmt.Sprintf("%d services are down", down), detail
+	case planned > 0:
+		return "maintenance", "Planned maintenance", detail
+	case up > 0:
+		return "up", "All services are up", ""
 	default:
-		return fmt.Sprintf("%d of %d services are up", up, known)
+		return "unknown", "No data yet", ""
 	}
 }
 
 func newStatusCard(s monitor.Status, now time.Time) statusCard {
-	card := statusCard{Name: s.Name, Uptime: uptimeText(s.Total())}
+	card := statusCard{Name: s.Name, Uptime: uptimeText(s.Total()), Note: "uptime in 30 days"}
+	card.Level, card.State = stateText(s.State)
 
 	switch s.State {
 	case monitor.StateDown:
-		card.Level, card.Value, card.Note = "down", "Down", "for "+monitor.DurationText(now.Sub(s.Since))
+		card.Note = "down for " + monitor.DurationText(now.Sub(s.Since))
 	case monitor.StateMaintenance:
-		card.Level, card.Value = "maintenance", "Maintenance"
 		card.Note = "until " + untilText(s.Until, now)
-	case monitor.StateUp:
-		card.Level, card.Value, card.Note = "up", card.Uptime, "uptime in 30 days"
-	default:
-		card.Level, card.Value, card.Note = "unknown", "No data", "waiting for the first check"
+	case monitor.StateUnknown:
+		card.Note = "waiting for the first check"
 	}
 
 	for _, d := range s.Days {
@@ -173,6 +176,20 @@ func newStatusCard(s monitor.Status, now time.Time) statusCard {
 	}
 
 	return card
+}
+
+// stateText returns the CSS class and the word for a state.
+func stateText(s monitor.State) (level, text string) {
+	switch s {
+	case monitor.StateUp:
+		return "up", "Up"
+	case monitor.StateDown:
+		return "down", "Down"
+	case monitor.StateMaintenance:
+		return "maintenance", "Maintenance"
+	default:
+		return "unknown", "No data"
+	}
 }
 
 func dayLevel(d monitor.Day) string {
@@ -193,7 +210,7 @@ func dayLevel(d monitor.Day) string {
 func uptimeText(d monitor.Day) string {
 	uptime, ok := d.Uptime()
 	if !ok {
-		return "no data"
+		return "No data"
 	}
 
 	return fmt.Sprintf("%.4g%%", uptime)

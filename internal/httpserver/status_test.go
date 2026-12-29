@@ -145,14 +145,15 @@ func TestStatusPageSummary(t *testing.T) {
 	const up, down, planned, unknown = monitor.StateUp, monitor.StateDown, monitor.StateMaintenance, monitor.StateUnknown
 
 	tests := []struct {
-		want   string
-		states []monitor.State
+		level, text, detail string
+		states              []monitor.State
 	}{
-		{"No data yet", nil},
-		{"No data yet", []monitor.State{unknown}},
-		{"Everything is up", []monitor.State{up, unknown}},
-		{"1 of 2 services are up", []monitor.State{up, planned}},
-		{"1 of 3 services are up", []monitor.State{up, planned, down}},
+		{"unknown", "No data yet", "", nil},
+		{"unknown", "No data yet", "", []monitor.State{unknown}},
+		{"up", "All services are up", "", []monitor.State{up, unknown}},
+		{"maintenance", "Planned maintenance", "1 of 2 services are up", []monitor.State{up, planned}},
+		{"down", "1 service is down", "1 of 3 services are up", []monitor.State{up, planned, down}},
+		{"down", "2 services are down", "0 of 2 services are up", []monitor.State{down, down}},
 	}
 
 	for _, tt := range tests {
@@ -160,7 +161,9 @@ func TestStatusPageSummary(t *testing.T) {
 		for _, s := range tt.states {
 			statuses = append(statuses, monitor.Status{State: s})
 		}
-		assert.Equal(t, tt.want, newStatusPage(statuses, time.Now()).Summary, tt.states)
+
+		page := newStatusPage(statuses, time.Now())
+		assert.Equal(t, []string{tt.level, tt.text, tt.detail}, []string{page.Level, page.Summary, page.Detail}, tt.states)
 	}
 }
 
@@ -176,14 +179,14 @@ func TestStatusPageOrder(t *testing.T) {
 
 	var got []string
 	for _, c := range newStatusPage(statuses, now).Cards {
-		got = append(got, c.Name+": "+c.Value+", "+c.Note)
+		got = append(got, c.Name+": "+c.State+", "+c.Uptime+", "+c.Note)
 	}
 	assert.Equal(t, []string{
-		"db: Down, for 2 h 5 min",
-		"api: Down, for 0 s",
-		"mail: Maintenance, until 13:00 UTC",
-		"site: 99.5%, uptime in 30 days",
-		"new: No data, waiting for the first check",
+		"db: Down, No data, down for 2 h 5 min",
+		"api: Down, No data, down for 0 s",
+		"mail: Maintenance, No data, until 13:00 UTC",
+		"site: Up, 99.5%, uptime in 30 days",
+		"new: No data, No data, waiting for the first check",
 	}, got)
 	assert.Equal(t, "site", statuses[0].Name, "the shared statuses must keep their order")
 }

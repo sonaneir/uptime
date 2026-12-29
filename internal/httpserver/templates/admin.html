@@ -1,36 +1,37 @@
 {{template "admin-head" "Monitors"}}
-<body>
+<body class="app">
+  {{template "admin-nav"}}
   <main>
     <header>
       <h1>Monitors</h1>
-      <nav>
-        <a href="/">Status page</a>
-        <form method="post" action="/admin/logout"><button class="link">Sign out</button></form>
-        <a class="button" href="/admin/monitors/new">Add monitor</a>
-      </nav>
+      <a class="button" href="/admin/monitors/new">Add monitor</a>
     </header>
     {{if . -}}
-    <ul class="monitors" id="monitors">
-      {{range . -}}
-      <li class="{{.Level}}">
-        <span class="state">{{.State}}</span>
-        <div class="info">
-          <h2>{{.Name}}</h2>
-          <p>{{.Type}} · {{.Target}} · <span>every {{.Every}}</span></p>
-        </div>
-        {{/* HTMX replaces only the list, so the page does not jump. Without JavaScript the form still works. */ -}}
-        <form method="post" action="/admin/monitors/{{.ID}}/enabled" hx-post="/admin/monitors/{{.ID}}/enabled"
-          hx-target="#monitors" hx-select="#monitors" hx-swap="outerHTML">
-          <input type="hidden" name="enabled" value="{{not .Enabled}}">
-          <button class="switch" id="switch-{{.ID}}" role="switch" aria-checked="{{.Enabled}}" aria-label="Check {{.Name}}"></button>
-        </form>
-        <div class="actions">
-          <a class="button outline small" href="/admin/monitors/{{.ID}}" aria-label="Edit {{.Name}}">Edit</a>
-          <a class="button outline danger small" href="/admin/monitors/{{.ID}}/delete" aria-label="Delete {{.Name}}">Delete</a>
-        </div>
-      </li>
-      {{- end}}
-    </ul>
+    <div class="card" id="monitors">
+      <div class="columns" aria-hidden="true"><span>State</span><span>Monitor</span><span>30 days</span><span>On</span></div>
+      <ul class="monitors">
+        {{range . -}}
+        <li class="{{.Level}}">
+          <span class="state">{{.State}}</span>
+          <div class="info">
+            <h2>{{.Name}}</h2>
+            <p>{{.Type}} · {{.Target}} · <span>every {{.Every}}</span></p>
+          </div>
+          <span class="uptime">{{.Uptime}}</span>
+          {{/* HTMX replaces only the list, so the page does not jump. Without JavaScript the form still works. */ -}}
+          <form method="post" action="/admin/monitors/{{.ID}}/enabled" hx-post="/admin/monitors/{{.ID}}/enabled"
+            hx-target="#monitors" hx-select="#monitors" hx-swap="outerHTML">
+            <input type="hidden" name="enabled" value="{{not .Enabled}}">
+            <button class="switch" id="switch-{{.ID}}" role="switch" aria-checked="{{.Enabled}}" aria-label="Check {{.Name}}"></button>
+          </form>
+          <div class="actions">
+            <a class="button outline" href="/admin/monitors/{{.ID}}" aria-label="Edit {{.Name}}">Edit</a>
+            <a class="button outline danger" href="/admin/monitors/{{.ID}}/delete" aria-label="Delete {{.Name}}">Delete</a>
+          </div>
+        </li>
+        {{- end}}
+      </ul>
+    </div>
     {{- else -}}
     <p>There are no monitors yet.</p>
     {{- end}}

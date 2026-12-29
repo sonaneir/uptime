@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
-  <title>{{.Summary}} · Status</title>
+  <title>{{.Summary}} · Uptime Wink</title>
   <link rel="stylesheet" href="{{asset "base.css"}}">
   <link rel="stylesheet" href="{{asset "style.css"}}">
   <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
@@ -16,16 +16,25 @@
     {{/* HTMX loads this page again and replaces only this block. Without JavaScript the page still works. */ -}}
     <div id="status" hx-get="/" hx-trigger="every 30s" hx-select="#status" hx-swap="outerHTML">
       <header>
-        <h1>{{.Summary}}</h1>
+        {{template "logo"}}
         <p>Updated <time datetime="{{.UpdatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.UpdatedAt.Format "15:04:05 UTC"}}</time></p>
       </header>
+
+      <div class="card summary {{.Level}}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          {{- if eq .Level "up"}}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+          {{- else if eq .Level "down"}}<path d="M12 4L2.5 20h19zM12 10v4M12 17v.1"/>
+          {{- else}}<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/>{{end -}}
+        </svg>
+        <div><h1>{{.Summary}}</h1>{{if .Detail}}<p>{{.Detail}}</p>{{end}}</div>
+      </div>
 
       {{if .Cards -}}
       <ul>
         {{range .Cards -}}
-        <li class="{{.Level}}">
-          <h2>{{.Name}}</h2>
-          <strong>{{.Value}}</strong>
+        <li class="card {{.Level}}">
+          <div><h2>{{.Name}}</h2><span class="state">{{.State}}</span></div>
+          <strong>{{.Uptime}}</strong>
           <p>{{.Note}}</p>
           <div class="days" role="img" aria-label="Uptime over the last 30 days: {{.Uptime}}">
             {{range .Days}}<span class="{{.Level}}" title="{{.Title}}"></span>{{end}}
@@ -35,7 +44,7 @@
       </ul>
       <footer>Each square is one day (UTC), the last one is today.</footer>
       {{- else -}}
-      <p>There are no monitors yet.</p>
+      <footer>There are no monitors yet.</footer>
       {{- end}}
     </div>
   </main>
