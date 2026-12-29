@@ -3,6 +3,11 @@
 Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
 It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram, Slack and email.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
+  <img alt="The status page: six services with their state, uptime and the last 30 days" src="docs/images/status-light.png">
+</picture>
+
 ```text
 🔴 Website is down
 Reason: got status 503, want 200
@@ -24,7 +29,7 @@ Address: https://example.com
 - **Independent channels:** a broken channel is retried on its own and does not delay the others
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
-- **Admin page:** monitors are managed in a browser, behind a password or a GitHub account
+- **Admin page:** monitors, response times, incidents and maintenance in a browser, behind a password or a GitHub account
 - **HTTPS:** nginx with a free certificate that renews itself, switched on with two settings
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
@@ -167,6 +172,12 @@ Checks during maintenance are not counted in the uptime.
 
 At `/admin` you can add, change, turn off and delete monitors, plan maintenance, and see
 response times and incidents.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/monitor-dark.png">
+  <img alt="The page of a monitor: its state, uptime and a chart of the response time in the last 24 hours" src="docs/images/monitor-light.png">
+</picture>
+
 The page is off until you set a password:
 
 1. Choose a password of at least 12 characters. The command prints a line with its hash:
@@ -227,12 +238,12 @@ The full description is in [api/openapi.yaml](api/openapi.yaml). A monitor has t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="The REST API updates the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to every channel." src="docs/images/architecture-light.svg">
+  <img alt="nginx passes requests to the API and the pages. Their changes go to the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to every channel." src="docs/images/architecture-light.svg">
 </picture>
 
 It is one binary whose parts are connected by Go channels. The scheduler picks the next monitor from a min-heap,
 a fixed number of workers run the checks, and a single goroutine owns the failure counters, so they need no locks.
-After a change over the API these parts reload the monitors from the database.
+After a change over the API or on the admin page these parts reload the monitors from the database.
 The database allows only one open incident per monitor.
 
 The reasons behind the main decisions are in [docs/adr](docs/adr).
@@ -250,7 +261,6 @@ golangci-lint run ./...
 
 ## Roadmap
 
-- **v0.2:** sign-in with Google and GitHub
 - **v0.3:** Prometheus metrics, Grafana dashboard, tracing, load testing
 - **v1.0:** workers in several regions, Helm chart
 
