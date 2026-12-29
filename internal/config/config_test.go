@@ -31,6 +31,11 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("UPTIME_TELEGRAM_TOKEN", "123:abc")
 	t.Setenv("UPTIME_TELEGRAM_CHAT_ID", "-42")
 	t.Setenv("UPTIME_SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T/B/X")
+	t.Setenv("UPTIME_SMTP_ADDR", "smtp.example.com:587")
+	t.Setenv("UPTIME_SMTP_USERNAME", "user")
+	t.Setenv("UPTIME_SMTP_PASSWORD", "password")
+	t.Setenv("UPTIME_EMAIL_FROM", "uptime@example.com")
+	t.Setenv("UPTIME_EMAIL_TO", "me@example.com")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -43,6 +48,12 @@ func TestLoadOverrides(t *testing.T) {
 		TelegramChatID: "-42",
 
 		SlackWebhookURL: "https://hooks.slack.com/services/T/B/X",
+
+		SMTPAddr:     "smtp.example.com:587",
+		SMTPUsername: "user",
+		SMTPPassword: "password",
+		EmailFrom:    "uptime@example.com",
+		EmailTo:      "me@example.com",
 	}, cfg)
 }
 
@@ -85,6 +96,32 @@ func TestLoadSlackURL(t *testing.T) {
 		_, err := Load()
 		require.ErrorContains(t, err, "UPTIME_SLACK_WEBHOOK_URL", address)
 		assert.NotContains(t, err.Error(), "SECRET")
+	}
+}
+
+func TestLoadEmailIncomplete(t *testing.T) {
+	complete := map[string]string{
+		"UPTIME_DATABASE_URL":  "postgres://localhost/uptime",
+		"UPTIME_SMTP_ADDR":     "smtp.example.com:587",
+		"UPTIME_SMTP_USERNAME": "user",
+		"UPTIME_SMTP_PASSWORD": "SECRET",
+		"UPTIME_EMAIL_FROM":    "uptime@example.com",
+		"UPTIME_EMAIL_TO":      "me@example.com",
+	}
+
+	for _, missing := range []string{
+		"UPTIME_SMTP_ADDR", "UPTIME_SMTP_USERNAME", "UPTIME_SMTP_PASSWORD", "UPTIME_EMAIL_FROM", "UPTIME_EMAIL_TO",
+	} {
+		t.Run(missing, func(t *testing.T) {
+			for key, value := range complete {
+				t.Setenv(key, value)
+			}
+			t.Setenv(missing, "")
+
+			_, err := Load()
+			require.ErrorContains(t, err, missing)
+			assert.NotContains(t, err.Error(), "SECRET")
+		})
 	}
 }
 

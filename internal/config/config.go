@@ -19,6 +19,12 @@ type Config struct {
 	TelegramChatID string `mapstructure:"telegram_chat_id"`
 
 	SlackWebhookURL string `mapstructure:"slack_webhook_url"`
+
+	SMTPAddr     string `mapstructure:"smtp_addr"`
+	SMTPUsername string `mapstructure:"smtp_username"`
+	SMTPPassword string `mapstructure:"smtp_password"`
+	EmailFrom    string `mapstructure:"email_from"`
+	EmailTo      string `mapstructure:"email_to"`
 }
 
 // Load reads settings from environment variables with the UPTIME_ prefix.
@@ -34,6 +40,11 @@ func Load() (Config, error) {
 	v.SetDefault("telegram_token", "")
 	v.SetDefault("telegram_chat_id", "")
 	v.SetDefault("slack_webhook_url", "")
+	v.SetDefault("smtp_addr", "")
+	v.SetDefault("smtp_username", "")
+	v.SetDefault("smtp_password", "")
+	v.SetDefault("email_from", "")
+	v.SetDefault("email_to", "")
 
 	var cfg Config
 	if err := v.Unmarshal(&cfg); err != nil {
@@ -55,6 +66,14 @@ func Load() (Config, error) {
 	// The URL is a secret, so the error must not contain it.
 	if cfg.SlackWebhookURL != "" && !isWebURL(cfg.SlackWebhookURL) {
 		return Config{}, errors.New("UPTIME_SLACK_WEBHOOK_URL must be a full URL that starts with https://")
+	}
+
+	if (cfg.SMTPAddr == "") != (cfg.EmailFrom == "") || (cfg.SMTPAddr == "") != (cfg.EmailTo == "") {
+		return Config{}, errors.New("UPTIME_SMTP_ADDR, UPTIME_EMAIL_FROM and UPTIME_EMAIL_TO must be set together")
+	}
+
+	if (cfg.SMTPUsername == "") != (cfg.SMTPPassword == "") {
+		return Config{}, errors.New("UPTIME_SMTP_USERNAME and UPTIME_SMTP_PASSWORD must be set together")
 	}
 
 	return cfg, nil

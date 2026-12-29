@@ -3,7 +3,7 @@
 [![ci](https://github.com/sonaneir/uptime/actions/workflows/ci.yml/badge.svg)](https://github.com/sonaneir/uptime/actions/workflows/ci.yml)
 
 Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
-It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram and Slack.
+It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram, Slack and email.
 
 ```text
 🔴 DOWN: Website
@@ -82,6 +82,8 @@ Alerts go to every channel that has settings in `.env`. Without any the service 
   and set the bot token and your chat ID.
 - **Slack:** create an app at [api.slack.com/apps](https://api.slack.com/apps), turn on **Incoming Webhooks**,
   add a webhook to a channel and set its URL.
+- **Email:** set the SMTP server and login from your mail provider, and the addresses of the sender and the recipient.
+  Many hosting providers block the usual mail ports, see [.env.example](.env.example).
 
 After a change run `docker compose up -d`.
 
@@ -191,7 +193,7 @@ golangci-lint run ./...
 
 ## Roadmap
 
-- **v0.2:** monitors in a YAML file, admin page, public status page, Slack and email alerts
+- **v0.2:** monitors in a YAML file, admin page, public status page
 - **v0.3:** Prometheus metrics, Grafana dashboard, tracing, load testing
 - **v1.0:** workers in several regions, Helm chart
 

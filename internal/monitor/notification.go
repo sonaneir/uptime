@@ -18,6 +18,7 @@ type Channel string
 const (
 	ChannelTelegram Channel = "telegram"
 	ChannelSlack    Channel = "slack"
+	ChannelEmail    Channel = "email"
 )
 
 // Notification is a message about an incident that one channel has not delivered yet.
