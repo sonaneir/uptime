@@ -10,28 +10,29 @@ import (
 	"github.com/sonaneir/uptime/internal/monitor"
 )
 
+// selectStates returns the state of every enabled monitor at the time $1.
+const selectStates = `
+	SELECT m.id, m.name,
+		CASE
+			WHEN w.ends_at IS NOT NULL THEN 'maintenance'
+			WHEN i.started_at IS NOT NULL THEN 'down'
+			WHEN EXISTS (SELECT 1 FROM checks c WHERE c.monitor_id = m.id) THEN 'up'
+			ELSE 'unknown'
+		END AS state,
+		i.started_at, w.ends_at
+	FROM monitors m
+	LEFT JOIN incidents i ON i.monitor_id = m.id AND i.resolved_at IS NULL
+	LEFT JOIN LATERAL (
+		SELECT max(ends_at) AS ends_at
+		FROM maintenance_windows
+		WHERE (monitor_id = m.id OR monitor_id IS NULL) AND starts_at <= $1 AND ends_at > $1
+	) w ON TRUE
+	WHERE m.enabled
+	ORDER BY m.id`
+
 // Statuses returns the state of every enabled monitor at the time now and its last days, today included.
 func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monitor.Status, error) {
-	const query = `
-		SELECT m.id, m.name,
-			CASE
-				WHEN w.ends_at IS NOT NULL THEN 'maintenance'
-				WHEN i.started_at IS NOT NULL THEN 'down'
-				WHEN EXISTS (SELECT 1 FROM checks c WHERE c.monitor_id = m.id) THEN 'up'
-				ELSE 'unknown'
-			END,
-			i.started_at, w.ends_at
-		FROM monitors m
-		LEFT JOIN incidents i ON i.monitor_id = m.id AND i.resolved_at IS NULL
-		LEFT JOIN LATERAL (
-			SELECT max(ends_at) AS ends_at
-			FROM maintenance_windows
-			WHERE (monitor_id = m.id OR monitor_id IS NULL) AND starts_at <= $1 AND ends_at > $1
-		) w ON TRUE
-		WHERE m.enabled
-		ORDER BY m.id`
-
-	rows, err := s.pool.Query(ctx, query, now)
+	rows, err := s.pool.Query(ctx, selectStates, now)
 	if err != nil {
 		return nil, fmt.Errorf("monitor states: %w", err)
 	}
@@ -78,6 +79,27 @@ func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monito
 	}
 
 	return statuses, nil
+}
+
+// MonitorStates returns the current state of every enabled monitor by its ID. Unlike Statuses it does not count checks.
+func (s *Store) MonitorStates(ctx context.Context, now time.Time) (map[int64]monitor.State, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, state FROM (`+selectStates+`) s`, now)
+	if err != nil {
+		return nil, fmt.Errorf("monitor states: %w", err)
+	}
+
+	states := make(map[int64]monitor.State)
+
+	var id int64
+	var state monitor.State
+	if _, err := pgx.ForEachRow(rows, []any{&id, &state}, func() error {
+		states[id] = state
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("monitor states: %w", err)
+	}
+
+	return states, nil
 }
 
 // countChecks calls add for every monitor and UTC day that has checks outside maintenance.

@@ -31,17 +31,19 @@ type SessionStore interface {
 type AdminStore interface {
 	SessionStore
 	MonitorStore
+	MonitorStates(ctx context.Context, now time.Time) (map[int64]monitor.State, error)
 }
 
 // adminHandler serves the pages where the owner manages the monitors.
 type adminHandler struct {
 	store        AdminStore
 	passwordHash string
+	changed      func()
 	checking     chan struct{} // holds a value while a password is being checked
 }
 
-func newAdminHandler(store AdminStore, passwordHash string) *adminHandler {
-	return &adminHandler{store: store, passwordHash: passwordHash, checking: make(chan struct{}, 1)}
+func newAdminHandler(store AdminStore, passwordHash string, changed func()) *adminHandler {
+	return &adminHandler{store: store, passwordHash: passwordHash, changed: changed, checking: make(chan struct{}, 1)}
 }
 
 func (h *adminHandler) routes(r chi.Router) {
@@ -62,6 +64,13 @@ func (h *adminHandler) routes(r chi.Router) {
 		r.Use(h.requireSession)
 		r.Get("/", h.monitors)
 		r.Post("/logout", h.logout)
+		r.Get("/monitors/new", h.newMonitor)
+		r.Post("/monitors", h.createMonitor)
+		r.Get("/monitors/{id}", h.withMonitor(h.editMonitor))
+		r.Post("/monitors/{id}", h.withMonitor(h.updateMonitor))
+		r.Post("/monitors/{id}/enabled", h.withMonitor(h.enableMonitor))
+		r.Get("/monitors/{id}/delete", h.withMonitor(h.confirmDelete))
+		r.Post("/monitors/{id}/delete", h.withMonitor(h.deleteMonitor))
 	})
 }
 
@@ -75,6 +84,13 @@ func (h *adminHandler) requireSession(next http.Handler) http.Handler {
 		}
 
 		if !active {
+			// HTMX would put the login page inside the list, so it is told to open the page instead.
+			if r.Header.Get("HX-Request") != "" {
+				w.Header().Set("HX-Redirect", loginPath)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+
 			http.Redirect(w, r, loginPath, http.StatusSeeOther)
 			return
 		}
@@ -147,43 +163,4 @@ func setSessionCookie(w http.ResponseWriter, r *http.Request, session string, ma
 		// Behind a proxy the connection to us is plain HTTP, and the header tells what the browser uses.
 		Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
 	})
-}
-
-// adminMonitor is one row of the list.
-type adminMonitor struct {
-	Name    string
-	Type    monitor.Type
-	Target  string
-	Every   string
-	Enabled bool
-}
-
-func (h *adminHandler) monitors(w http.ResponseWriter, r *http.Request) {
-	monitors, err := h.store.ListAllMonitors(r.Context())
-	if err != nil {
-		writePageError(w, r, err)
-		return
-	}
-
-	rows := make([]adminMonitor, 0, len(monitors))
-	for _, m := range monitors {
-		rows = append(rows, adminMonitor{
-			Name: m.Name, Type: m.Type, Target: m.Target, Every: intervalText(m.Interval), Enabled: m.Enabled,
-		})
-	}
-
-	writePage(w, r, http.StatusOK, "admin.html", rows)
-}
-
-// intervalText writes 1m0s as 1m and 12h0m0s as 12h.
-func intervalText(d time.Duration) string {
-	text := d.String()
-	if d%time.Minute == 0 {
-		text = text[:len(text)-len("0s")]
-	}
-	if d%time.Hour == 0 {
-		text = text[:len(text)-len("0m")]
-	}
-
-	return text
 }

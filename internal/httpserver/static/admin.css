@@ -6,40 +6,89 @@ nav a:hover, .link:hover { color: var(--text); }
 :focus-visible { outline: 3px solid var(--maintenance); outline-offset: 2px; }
 
 .monitors { display: grid; gap: 10px; padding: 0; list-style: none; }
-.monitors li { padding: 16px 20px; border-radius: 18px; background: var(--card); }
+.monitors li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px 22px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  background: var(--card);
+}
 .monitors h2 { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .monitors p { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.monitors span { white-space: nowrap; }
+.monitors p span { white-space: nowrap; }
 .monitors .off h2 { color: var(--muted); }
+
+.state { color: var(--muted); font-weight: 700; }
+.up .state { color: var(--ok); }
+.down .state { color: var(--error); }
+.maintenance .state { color: var(--maintenance); }
+
+.switch { display: block; width: 46px; height: 28px; padding: 3px; border: 0; border-radius: 99px; background: var(--border); cursor: pointer; }
+.switch::after { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; }
+.switch[aria-checked="true"] { background: var(--on); }
+.switch[aria-checked="true"]::after { margin-left: 18px; }
 
 .panel { max-width: 420px; margin: 8vh auto 0; padding: 26px 28px 28px; border-radius: 20px; background: var(--card); }
 .panel h1 { margin-bottom: 16px; font-size: 24px; }
 
 label { display: block; font-size: 14.5px; font-weight: 600; }
 
-input {
+input, select {
   width: 100%;
   margin-top: 5px;
   padding: 9px 12px;
   border: 1.5px solid var(--border);
   border-radius: 10px;
-  background: none;
+  background: var(--card);
   color: inherit;
   font: inherit;
 }
 
+select { padding-left: 8px; }
+
 [aria-invalid] { border-color: var(--error); }
 .error { margin-top: 5px; color: var(--error); font-size: 14px; }
 
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.wide { grid-column: 1 / -1; }
+.hint { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.panel.form { max-width: 640px; margin-top: 0; }
+
+/* A field for one kind of check is hidden while another kind is chosen. */
+form:not(:has([value="http"]:checked)) .only-http,
+form:not(:has([value="tls"]:checked)) .only-tls { display: none; }
+
+.panel > p { margin-bottom: 14px; color: var(--muted); }
+.panel > p strong { color: var(--text); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.panel .actions { margin-top: 20px; }
+
 .button {
-  margin-top: 18px;
+  display: inline-block;
   padding: 10px 18px;
-  border: 0;
+  border: 1.5px solid transparent;
   border-radius: 12px;
   background: var(--text);
   color: var(--page);
+  text-decoration: none;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+}
+.panel > .button { margin-top: 18px; }
+.outline { border-color: var(--border); background: none; color: var(--text); }
+.outline:hover { background: var(--page); }
+.danger { background: var(--down); color: #ffffff; }
+.outline.danger { background: none; color: var(--error); }
+.outline.danger:hover { border-color: var(--error); background: var(--page); }
+.small { padding: 6px 14px; border-radius: 10px; }
+
+@media (max-width: 640px) {
+  .monitors li { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px 16px; }
+  .monitors .info { grid-column: 1 / -1; grid-row: 2; }
+  .monitors .actions { grid-column: 1 / -1; margin-top: 6px; }
+  .state { font-size: 14px; }
 }

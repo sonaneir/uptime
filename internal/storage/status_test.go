@@ -17,7 +17,7 @@ func TestStatuses(t *testing.T) {
 	up := createMonitor(t, store, "up")
 	down := createMonitor(t, store, "down")
 	planned := createMonitor(t, store, "planned")
-	createMonitor(t, store, "new")
+	fresh := createMonitor(t, store, "new")
 
 	check := func(id int64, at time.Time, success bool) {
 		require.NoError(t, store.SaveCheck(t.Context(), monitor.CheckResult{MonitorID: id, CheckedAt: at, Success: success}))
@@ -38,6 +38,12 @@ func TestStatuses(t *testing.T) {
 		MonitorID: &planned, StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour),
 	})
 	require.NoError(t, err)
+
+	states, err := store.MonitorStates(t.Context(), now)
+	require.NoError(t, err)
+	assert.Equal(t, map[int64]monitor.State{
+		up: monitor.StateUp, down: monitor.StateDown, planned: monitor.StateMaintenance, fresh: monitor.StateUnknown,
+	}, states)
 
 	statuses, err := store.Statuses(t.Context(), now, 3)
 	require.NoError(t, err)

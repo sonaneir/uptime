@@ -144,7 +144,7 @@ func TestAdminRejectsOtherSites(t *testing.T) {
 }
 
 func TestAdminChecksOnePasswordAtATime(t *testing.T) {
-	h := newAdminHandler(nil, "")
+	h := newAdminHandler(nil, "", nil)
 	h.checking <- struct{}{}
 
 	rec := httptest.NewRecorder()
@@ -154,12 +154,4 @@ func TestAdminChecksOnePasswordAtATime(t *testing.T) {
 
 func TestAdminIsOffWithoutPassword(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, get(t, NewHandler(&fakeStatuses{}, "", nil), loginPath).Code)
-}
-
-func TestIntervalText(t *testing.T) {
-	for d, want := range map[time.Duration]string{
-		30 * time.Second: "30s", 90 * time.Second: "1m30s", 10 * time.Minute: "10m", 12 * time.Hour: "12h", 90 * time.Minute: "1h30m",
-	} {
-		assert.Equal(t, want, intervalText(d))
-	}
 }

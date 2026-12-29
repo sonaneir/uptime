@@ -24,6 +24,7 @@ Address: https://example.com
 - **Independent channels:** a broken channel is retried on its own and does not delay the others
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
+- **Admin page:** monitors are managed in a browser, behind a password
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
 - **Clean shutdown:** running checks finish and their results are saved
@@ -141,7 +142,7 @@ Checks during maintenance are not counted in the uptime.
 
 ## Admin page
 
-The page at `/admin` shows all monitors with their addresses. It is off until you set a password:
+At `/admin` you can add, change, turn off and delete monitors. The page is off until you set a password:
 
 1. Choose a password of at least 12 characters. The command prints a line with its hash:
 

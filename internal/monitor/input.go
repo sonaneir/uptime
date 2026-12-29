@@ -50,12 +50,12 @@ func NewInput(m Monitor) Input {
 func (in Input) Monitor() (Monitor, error) {
 	interval, err := time.ParseDuration(cmp.Or(in.Interval, defaultInterval))
 	if err != nil {
-		return Monitor{}, fmt.Errorf("interval: %w", err)
+		return Monitor{}, &FieldError{"interval", fmt.Errorf("interval: %w", err)}
 	}
 
 	timeout, err := time.ParseDuration(cmp.Or(in.Timeout, defaultTimeout))
 	if err != nil {
-		return Monitor{}, fmt.Errorf("timeout: %w", err)
+		return Monitor{}, &FieldError{"timeout", fmt.Errorf("timeout: %w", err)}
 	}
 
 	m := Monitor{
