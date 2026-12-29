@@ -4,11 +4,12 @@
     {{template "logo"}}
     <form class="card panel" method="post" action="/admin/login">
       <h1>Sign in</h1>
+      {{with .Error}}<p id="error" class="error" role="alert">{{.}}</p>{{end}}
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required autofocus
-        {{- if .}} aria-invalid="true" aria-describedby="error"{{end}}>
-      {{if .}}<p id="error" class="error" role="alert">{{.}}</p>{{end}}
+        {{- if .Error}} aria-describedby="error"{{end}}>
       <button class="button">Sign in</button>
+      {{if .GitHub}}<a class="button outline" href="/admin/login/github">Continue with GitHub</a>{{end}}
     </form>
   </main>
 </body>

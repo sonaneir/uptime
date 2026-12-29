@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sonaneir/uptime/internal/auth"
 	"github.com/sonaneir/uptime/internal/checker"
 	"github.com/sonaneir/uptime/internal/config"
 	"github.com/sonaneir/uptime/internal/httpserver"
@@ -91,7 +92,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 		wg.Go(func() { notify.New(store, channel, sender).Run(ctx) })
 	}
 
-	handler := httpserver.NewHandler(store, cfg.AdminPasswordHash, reload.notify)
+	handler := httpserver.NewHandler(store, adminAccess(cfg), reload.notify)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
@@ -117,6 +118,17 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	slog.Info("service stopped")
 
 	return err
+}
+
+// adminAccess returns the ways to sign in that have settings.
+func adminAccess(cfg config.Config) httpserver.Admin {
+	admin := httpserver.Admin{PasswordHash: cfg.AdminPasswordHash}
+	if cfg.GitHubClientID != "" {
+		admin.GitHub = auth.NewGitHub(cfg.GitHubClientID, cfg.GitHubClientSecret)
+		admin.GitHubUserID = cfg.GitHubUserID
+	}
+
+	return admin
 }
 
 func checkers() map[monitor.Type]checker.Checker {

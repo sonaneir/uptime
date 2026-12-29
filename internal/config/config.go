@@ -19,6 +19,11 @@ type Config struct {
 	// AdminPasswordHash comes from the command "uptime password". Without it the admin pages are off.
 	AdminPasswordHash string `mapstructure:"admin_password_hash"`
 
+	// GitHub is one more way to sign in to the admin pages, only for the account with this ID.
+	GitHubClientID     string `mapstructure:"github_client_id"`
+	GitHubClientSecret string `mapstructure:"github_client_secret"`
+	GitHubUserID       int64  `mapstructure:"github_user_id"`
+
 	// A channel without settings is turned off.
 	TelegramToken  string `mapstructure:"telegram_token"`
 	TelegramChatID string `mapstructure:"telegram_chat_id"`
@@ -43,6 +48,9 @@ func Load() (Config, error) {
 	v.SetDefault("http_addr", ":8080")
 	v.SetDefault("workers", 10)
 	v.SetDefault("admin_password_hash", "")
+	v.SetDefault("github_client_id", "")
+	v.SetDefault("github_client_secret", "")
+	v.SetDefault("github_user_id", 0)
 	v.SetDefault("telegram_token", "")
 	v.SetDefault("telegram_chat_id", "")
 	v.SetDefault("slack_webhook_url", "")
@@ -67,6 +75,14 @@ func Load() (Config, error) {
 
 	if cfg.AdminPasswordHash != "" && !auth.IsPasswordHash(cfg.AdminPasswordHash) {
 		return Config{}, errors.New("UPTIME_ADMIN_PASSWORD_HASH must be the output of \"uptime password\", in single quotes")
+	}
+
+	if (cfg.GitHubClientID == "") != (cfg.GitHubClientSecret == "") || (cfg.GitHubClientID == "") != (cfg.GitHubUserID == 0) {
+		return Config{}, errors.New("UPTIME_GITHUB_CLIENT_ID, UPTIME_GITHUB_CLIENT_SECRET and UPTIME_GITHUB_USER_ID must be set together")
+	}
+
+	if cfg.GitHubClientID != "" && cfg.AdminPasswordHash == "" {
+		return Config{}, errors.New("the sign-in with GitHub needs UPTIME_ADMIN_PASSWORD_HASH too")
 	}
 
 	if (cfg.TelegramToken == "") != (cfg.TelegramChatID == "") {
