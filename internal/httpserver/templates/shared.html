@@ -28,6 +28,10 @@
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4M12 17v.01"/></svg>
       <span>Incidents</span>
     </a>
+    <a href="/admin/maintenance"{{if eq . "maintenance"}} aria-current="page"{{end}}>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>
+      <span>Maintenance</span>
+    </a>
     <a class="end" href="/">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>
       <span>Status page</span>

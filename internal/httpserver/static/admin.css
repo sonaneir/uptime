@@ -37,6 +37,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .monitors .off h2 { color: var(--muted); }
 
 .incidents .columns, .incidents li { grid-template-columns: 104px minmax(0, 1fr) 84px; }
+.windows .columns, .windows li { grid-template-columns: 104px minmax(0, 1fr) 84px 86px; }
 .older { margin-top: 12px; }
 
 .info h2 a:hover { text-decoration: underline; }
@@ -100,7 +101,7 @@ select { padding-left: 6px; }
 .hint, .error { margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .error { color: var(--down); }
 
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
 .wide { grid-column: 1 / -1; }
 
 /* A field for one kind of check is hidden while another kind is chosen. */
@@ -133,10 +134,10 @@ form:not(:has([value="tls"]:checked)) .only-tls { display: none; }
   .app { display: block; }
   aside { position: static; flex-direction: row; height: auto; align-items: center; gap: 12px; padding: 8px 6px 8px 16px; border: 0; border-bottom: 1px solid var(--line); }
   aside .logo { margin: 0 auto 0 0; }
-  nav { flex: none; flex-direction: row; }
+  nav { flex: none; flex-direction: row; gap: 0; }
   nav .end { margin: 0; }
   nav span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* icons only, but screen readers get the text */
-  nav a, nav button { padding: 10px; }
+  nav a, nav button { padding: 10px 8px; }
   .app main { padding-top: 16px; }
 
   .columns, .uptime { display: none; }
@@ -144,6 +145,7 @@ form:not(:has([value="tls"]:checked)) .only-tls { display: none; }
   .monitors li:first-child { border: 0; }
   .monitors .info { grid-column: 1 / -1; grid-row: 2; }
   .monitors .actions { grid-column: 1 / -1; margin-top: 6px; }
+  .moment { grid-column: 1 / -1; }
   .button { padding-block: 8px; }
   input, select { height: 40px; font-size: 16px; } /* iOS zooms in on smaller text */
 }

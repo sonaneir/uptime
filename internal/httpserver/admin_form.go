@@ -15,11 +15,12 @@ import (
 // maxFormNumber is more than any field needs and fits into every column.
 const maxFormNumber = 10000
 
-// formField is one input of the monitor form. Its name is the same as in the monitors file.
+// formField is one input of a form.
 type formField struct {
 	Name, Label, Hint string
 	Class             string
 	Required, Number  bool
+	Type              string       // of the input, text when empty
 	Options           []formOption // makes the field a list
 
 	Value, Error string
@@ -29,6 +30,7 @@ type formOption struct {
 	Value, Label string
 }
 
+// monitorFields have the same names as in the monitors file.
 var monitorFields = []formField{
 	{Name: "name", Label: "Name", Hint: "Visitors see it on the status page.", Class: "wide", Required: true},
 	{Name: "type", Label: "What to check", Class: "wide", Options: []formOption{
@@ -49,26 +51,34 @@ var monitorFields = []formField{
 	{Name: "cert_expiry_days", Label: "Days before expiry", Hint: "14 when empty", Class: "only-tls", Number: true},
 }
 
-// monitorForm is the data of templates/form.html.
-type monitorForm struct {
+// adminForm is the data of templates/form.html.
+type adminForm struct {
 	Title, Action, Submit string
+	Section               string // of the menu
+	Cancel                string // address
 	Fields                []formField
 }
 
-// newMonitorForm returns the form for a new monitor when id is 0. The message is shown under the field wrong.
-func newMonitorForm(id int64, values map[string]string, wrong, message string) monitorForm {
-	form := monitorForm{Title: "Add a monitor", Action: adminPath + "/monitors", Submit: "Add monitor"}
-	if id != 0 {
-		form = monitorForm{Title: "Edit the monitor", Action: adminPath + "/monitors/" + strconv.FormatInt(id, 10), Submit: "Save"}
-	}
-
-	for _, f := range monitorFields {
+// setFields fills in the values and shows the message under the field wrong.
+func (form *adminForm) setFields(fields []formField, values map[string]string, wrong, message string) {
+	for _, f := range fields {
 		f.Value = values[f.Name]
 		if f.Name == wrong {
 			f.Error = message
 		}
 		form.Fields = append(form.Fields, f)
 	}
+}
+
+// newMonitorForm returns the form for a new monitor when id is 0. The message is shown under the field wrong.
+func newMonitorForm(id int64, values map[string]string, wrong, message string) adminForm {
+	form := adminForm{
+		Title: "Add a monitor", Action: adminPath + "/monitors", Submit: "Add monitor", Section: "monitors", Cancel: adminPath,
+	}
+	if id != 0 {
+		form.Title, form.Action, form.Submit = "Edit the monitor", adminPath+"/monitors/"+strconv.FormatInt(id, 10), "Save"
+	}
+	form.setFields(monitorFields, values, wrong, message)
 
 	return form
 }
