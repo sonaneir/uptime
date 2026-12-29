@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -73,6 +74,26 @@ func (s *Store) ListMaintenanceWindows(ctx context.Context) ([]monitor.Maintenan
 	}
 
 	return windows, nil
+}
+
+// MaintenanceEnd returns the latest end of the windows that the monitor had between from and to.
+// It is after to when a window is still open at that time, and zero when there were no windows.
+func (s *Store) MaintenanceEnd(ctx context.Context, monitorID int64, from, to time.Time) (time.Time, error) {
+	const query = `
+		SELECT max(ends_at)
+		FROM maintenance_windows
+		WHERE (monitor_id = $1 OR monitor_id IS NULL) AND starts_at <= $3 AND ends_at > $2`
+
+	var end *time.Time
+	if err := s.pool.QueryRow(ctx, query, monitorID, from, to).Scan(&end); err != nil {
+		return time.Time{}, fmt.Errorf("find maintenance window of monitor %d: %w", monitorID, err)
+	}
+
+	if end == nil {
+		return time.Time{}, nil
+	}
+
+	return end.UTC(), nil
 }
 
 func scanWindow(row pgx.CollectableRow) (monitor.MaintenanceWindow, error) {
