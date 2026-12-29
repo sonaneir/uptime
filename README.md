@@ -165,7 +165,8 @@ Checks during maintenance are not counted in the uptime.
 
 ## Admin page
 
-At `/admin` you can add, change, turn off and delete monitors, and see their response times and incidents.
+At `/admin` you can add, change, turn off and delete monitors, plan maintenance, and see
+response times and incidents.
 The page is off until you set a password:
 
 1. Choose a password of at least 12 characters. The command prints a line with its hash:

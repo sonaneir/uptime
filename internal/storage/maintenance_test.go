@@ -101,3 +101,22 @@ func TestMaintenanceEnd(t *testing.T) {
 		})
 	}
 }
+
+func TestEndMaintenanceWindow(t *testing.T) {
+	store := newStore(t)
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+
+	id, err := store.CreateMaintenanceWindow(t.Context(), monitor.MaintenanceWindow{
+		StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour),
+	})
+	require.NoError(t, err)
+
+	require.ErrorIs(t, store.EndMaintenanceWindow(t.Context(), id, now.Add(-2*time.Hour)), ErrWindowNotFound, "it has not started")
+	require.NoError(t, store.EndMaintenanceWindow(t.Context(), id, now))
+	require.ErrorIs(t, store.EndMaintenanceWindow(t.Context(), id, now), ErrWindowNotFound, "it is already over")
+
+	windows, err := store.ListMaintenanceWindows(t.Context())
+	require.NoError(t, err)
+	require.Len(t, windows, 1)
+	assert.Equal(t, now, windows[0].EndsAt)
+}

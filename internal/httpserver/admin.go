@@ -32,6 +32,8 @@ type AdminStore interface {
 	SessionStore
 	MonitorStore
 	HistoryStore
+	MaintenanceStore
+	EndMaintenanceWindow(ctx context.Context, id int64, now time.Time) error
 	MonitorStates(ctx context.Context, now time.Time) (map[int64]monitor.State, error)
 	ResponsePeriods(ctx context.Context, monitorID int64, from, to time.Time, length time.Duration) ([]monitor.ResponsePeriod, error)
 }
@@ -86,6 +88,11 @@ func (h *adminHandler) routes(r chi.Router) {
 		r.Get("/", h.monitors)
 		r.Post("/logout", h.logout)
 		r.Get("/incidents", h.incidents)
+		r.Get("/maintenance", h.maintenance)
+		r.Post("/maintenance", h.createWindow)
+		r.Get("/maintenance/new", h.newWindow)
+		r.Post("/maintenance/{id}/end", h.endWindow)
+		r.Post("/maintenance/{id}/delete", h.deleteWindow)
 		r.Get("/monitors/new", h.newMonitor)
 		r.Post("/monitors", h.createMonitor)
 		r.Get("/monitors/{id}", h.withMonitor(h.showMonitor))

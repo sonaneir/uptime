@@ -56,6 +56,22 @@ func (s *Store) DeleteMaintenanceWindow(ctx context.Context, id int64) error {
 	return nil
 }
 
+// EndMaintenanceWindow ends a window that is open at the time now. Unlike a deleted one, it still counts for the past.
+func (s *Store) EndMaintenanceWindow(ctx context.Context, id int64, now time.Time) error {
+	const query = `UPDATE maintenance_windows SET ends_at = $2 WHERE id = $1 AND starts_at < $2 AND ends_at > $2`
+
+	tag, err := s.pool.Exec(ctx, query, id, now)
+	if err != nil {
+		return fmt.Errorf("end maintenance window: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("end maintenance window: %w", ErrWindowNotFound)
+	}
+
+	return nil
+}
+
 // ListMaintenanceWindows returns all windows, the ones that start last come first.
 func (s *Store) ListMaintenanceWindows(ctx context.Context) ([]monitor.MaintenanceWindow, error) {
 	const query = `

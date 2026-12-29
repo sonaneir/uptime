@@ -1,6 +1,6 @@
 {{template "admin-head" .Title}}
 <body class="app">
-  {{template "admin-nav" "monitors"}}
+  {{template "admin-nav" .Section}}
   <main>
     <form class="card panel" method="post" action="{{.Action}}">
       <h1>{{.Title}}</h1>
@@ -13,7 +13,7 @@
             {{$value := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $value}} selected{{end}}>{{.Label}}</option>{{end}}
           </select>
           {{- else -}}
-          <input id="{{.Name}}" name="{{.Name}}" value="{{.Value}}" autocomplete="off" aria-describedby="{{.Name}}-hint"
+          <input id="{{.Name}}" name="{{.Name}}"{{with .Type}} type="{{.}}"{{end}} value="{{.Value}}" autocomplete="off" aria-describedby="{{.Name}}-hint"
             {{- if .Number}} inputmode="numeric"{{end}}{{if .Required}} required{{end}}{{if .Error}} aria-invalid="true" autofocus{{end}}>
           {{- end}}
           {{if .Error}}<p class="error" id="{{.Name}}-hint">{{.Error}}</p>
@@ -23,7 +23,7 @@
       </div>
       <div class="actions">
         <button class="button">{{.Submit}}</button>
-        <a class="button outline" href="/admin">Cancel</a>
+        <a class="button outline" href="{{.Cancel}}">Cancel</a>
       </div>
     </form>
   </main>

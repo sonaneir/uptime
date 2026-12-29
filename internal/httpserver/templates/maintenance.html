@@ -1,0 +1,33 @@
+{{template "admin-head" "Maintenance"}}
+<body class="app">
+  {{template "admin-nav" "maintenance"}}
+  <main>
+    <header>
+      <h1>Maintenance</h1>
+      <a class="button" href="/admin/maintenance/new">Plan maintenance</a>
+    </header>
+    {{if . -}}
+    <div class="card windows">
+      <div class="columns" aria-hidden="true"><span>State</span><span>Monitor</span><span>Lasts</span></div>
+      <ul class="monitors">
+        {{range . -}}
+        <li class="{{.Level}}">
+          <span class="state">{{.State}}</span>
+          <div class="info">
+            <h2>{{.Monitor}}</h2>
+            <p>{{with .Reason}}{{.}} · {{end}}{{.Period}}</p>
+          </div>
+          <span>{{.Lasts}}</span>
+          {{if .Action -}}
+          <form class="actions" method="post" action="/admin/maintenance/{{.ID}}/{{.Action}}"><button class="button outline" aria-label="{{.Button}}: {{.Monitor}}, {{.Period}}">{{.Button}}</button></form>
+          {{- end}}
+        </li>
+        {{- end}}
+      </ul>
+    </div>
+    {{- else -}}
+    <p>Nothing is planned. During maintenance there are no alerts, and the checks do not count in the uptime.</p>
+    {{- end}}
+  </main>
+</body>
+</html>
