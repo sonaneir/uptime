@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver for goose
 	"github.com/pressly/goose/v3"
+
+	"github.com/sonaneir/uptime/internal/monitor"
 )
 
 //go:embed migrations/*.sql
@@ -17,11 +19,13 @@ var migrations embed.FS
 
 // Store reads and writes data in PostgreSQL.
 type Store struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	channels []monitor.Channel
 }
 
 // New connects to the database. Call Close when the store is no longer needed.
-func New(ctx context.Context, dsn string) (*Store, error) {
+// Alerts about incidents are queued for the given channels.
+func New(ctx context.Context, dsn string, channels ...monitor.Channel) (*Store, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("create connection pool: %w", err)
@@ -32,7 +36,7 @@ func New(ctx context.Context, dsn string) (*Store, error) {
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
 
-	return &Store{pool: pool}, nil
+	return &Store{pool: pool, channels: channels}, nil
 }
 
 // Close closes all connections.

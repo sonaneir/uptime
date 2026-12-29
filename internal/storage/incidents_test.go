@@ -30,10 +30,10 @@ func createMonitor(t *testing.T, store *Store, name string) int64 {
 	return id
 }
 
-func pending(t *testing.T, store *Store) []monitor.Notification {
+func pending(t *testing.T, store *Store, channel monitor.Channel) []monitor.Notification {
 	t.Helper()
 
-	notifications, err := store.PendingNotifications(t.Context(), 10)
+	notifications, err := store.PendingNotifications(t.Context(), channel, 10)
 	require.NoError(t, err)
 
 	return notifications
@@ -82,7 +82,7 @@ func TestIncidentLifecycle(t *testing.T) {
 
 	// A rejected incident must not leave a notification behind.
 	require.ErrorIs(t, store.OpenIncident(t.Context(), id, resolvedAt, "again"), ErrIncidentOpen)
-	queue := pending(t, store)
+	queue := pending(t, store, monitor.ChannelTelegram)
 	require.Len(t, queue, 1)
 	opened := queue[0]
 	assert.Equal(t, monitor.Notification{
@@ -96,24 +96,47 @@ func TestIncidentLifecycle(t *testing.T) {
 
 	// While the first message waits for a retry, the recovery message waits too.
 	require.NoError(t, store.RetryNotification(t.Context(), opened.ID, time.Hour))
-	assert.Empty(t, pending(t, store))
+	assert.Empty(t, pending(t, store, monitor.ChannelTelegram))
 
 	require.NoError(t, store.RetryNotification(t.Context(), opened.ID, 0))
-	queue = pending(t, store)
+	queue = pending(t, store, monitor.ChannelTelegram)
 	require.Len(t, queue, 1)
 	assert.Equal(t, opened.ID, queue[0].ID)
 	assert.Equal(t, 2, queue[0].Attempts)
 
 	require.NoError(t, store.MarkNotificationSent(t.Context(), opened.ID))
-	queue = pending(t, store)
+	queue = pending(t, store, monitor.ChannelTelegram)
 	require.Len(t, queue, 1)
 	assert.Equal(t, monitor.EventResolved, queue[0].Event)
 	assert.Equal(t, &resolvedAt, queue[0].ResolvedAt)
 
 	require.NoError(t, store.MarkNotificationSent(t.Context(), queue[0].ID))
-	assert.Empty(t, pending(t, store))
+	assert.Empty(t, pending(t, store, monitor.ChannelTelegram))
 
 	require.NoError(t, store.OpenIncident(t.Context(), id, resolvedAt, "down again"))
+}
+
+func TestChannelsAreIndependent(t *testing.T) {
+	store := newStore(t)
+	id := createMonitor(t, store, "site")
+
+	require.NoError(t, store.OpenIncident(t.Context(), id, startedAt, "timeout"))
+	require.NoError(t, store.ResolveIncident(t.Context(), id, startedAt.Add(time.Minute)))
+
+	telegram := pending(t, store, monitor.ChannelTelegram)
+	slack := pending(t, store, monitor.ChannelSlack)
+	require.Len(t, telegram, 1)
+	require.Len(t, slack, 1)
+
+	// Slack is down, Telegram gets both messages.
+	require.NoError(t, store.RetryNotification(t.Context(), slack[0].ID, time.Hour))
+	require.NoError(t, store.MarkNotificationSent(t.Context(), telegram[0].ID))
+
+	telegram = pending(t, store, monitor.ChannelTelegram)
+	require.Len(t, telegram, 1)
+	assert.Equal(t, monitor.EventResolved, telegram[0].Event)
+	assert.Zero(t, telegram[0].Attempts)
+	assert.Empty(t, pending(t, store, monitor.ChannelSlack))
 }
 
 func TestIncidentRollback(t *testing.T) {

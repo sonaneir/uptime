@@ -11,7 +11,16 @@ const (
 	EventResolved Event = "resolved"
 )
 
-// Notification is a message about an incident that has not been delivered yet.
+// Channel is a way to reach the owner.
+type Channel string
+
+// Channels that alerts can be sent to.
+const (
+	ChannelTelegram Channel = "telegram"
+	ChannelSlack    Channel = "slack"
+)
+
+// Notification is a message about an incident that one channel has not delivered yet.
 type Notification struct {
 	ID          int64
 	Event       Event

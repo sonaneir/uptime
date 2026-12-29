@@ -18,7 +18,7 @@ var (
 	ErrNoOpenIncident = errors.New("monitor has no open incident")
 )
 
-// OpenIncident starts an incident and queues a notification about it.
+// OpenIncident starts an incident and queues a notification about it for every channel.
 // Both are saved in one transaction, so an alert is never lost.
 func (s *Store) OpenIncident(ctx context.Context, monitorID int64, startedAt time.Time, reason string) error {
 	const query = `
@@ -39,7 +39,7 @@ func (s *Store) OpenIncident(ctx context.Context, monitorID int64, startedAt tim
 			return err
 		}
 
-		return queueNotification(ctx, tx, id, monitor.EventOpened)
+		return s.queueNotifications(ctx, tx, id, monitor.EventOpened)
 	})
 	if err != nil {
 		return fmt.Errorf("open incident of monitor %d: %w", monitorID, err)
@@ -48,7 +48,7 @@ func (s *Store) OpenIncident(ctx context.Context, monitorID int64, startedAt tim
 	return nil
 }
 
-// ResolveIncident ends the open incident and queues a notification about it.
+// ResolveIncident ends the open incident and queues a notification about it for every channel.
 func (s *Store) ResolveIncident(ctx context.Context, monitorID int64, resolvedAt time.Time) error {
 	const query = `
 		UPDATE incidents
@@ -67,7 +67,7 @@ func (s *Store) ResolveIncident(ctx context.Context, monitorID int64, resolvedAt
 			return err
 		}
 
-		return queueNotification(ctx, tx, id, monitor.EventResolved)
+		return s.queueNotifications(ctx, tx, id, monitor.EventResolved)
 	})
 	if err != nil {
 		return fmt.Errorf("resolve incident of monitor %d: %w", monitorID, err)

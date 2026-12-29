@@ -18,6 +18,7 @@ import (
 	"github.com/sonaneir/uptime/internal/auth"
 	"github.com/sonaneir/uptime/internal/config"
 	"github.com/sonaneir/uptime/internal/monitor"
+	"github.com/sonaneir/uptime/internal/notify"
 	"github.com/sonaneir/uptime/internal/storage"
 	"github.com/sonaneir/uptime/internal/testdb"
 )
@@ -67,6 +68,14 @@ func (c chanSender) Send(_ context.Context, text string) error {
 	return nil
 }
 
+// brokenSender never delivers anything and does not even answer.
+type brokenSender struct{}
+
+func (brokenSender) Send(ctx context.Context, _ string) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
 func receive[T any](t *testing.T, ch <-chan T, what string) T {
 	t.Helper()
 
@@ -97,7 +106,12 @@ func TestRunAlertsAboutOutage(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	go func() { done <- run(ctx, cfg, alerts) }()
+	go func() {
+		done <- run(ctx, cfg, map[monitor.Channel]notify.Sender{
+			monitor.ChannelTelegram: alerts,
+			monitor.ChannelSlack:    brokenSender{},
+		})
+	}()
 
 	assert.Contains(t, receive(t, alerts, "the first alert"), "DOWN: Site")
 	up.Store(true)

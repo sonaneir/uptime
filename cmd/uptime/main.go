@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/sonaneir/uptime/internal/config"
+	"github.com/sonaneir/uptime/internal/monitor"
 	"github.com/sonaneir/uptime/internal/notify"
 )
 
@@ -59,10 +60,20 @@ func start(ctx context.Context) error {
 		return err
 	}
 
-	var sender notify.Sender
+	return run(ctx, cfg, newSenders(cfg))
+}
+
+// newSenders returns a sender for every channel that has settings.
+func newSenders(cfg config.Config) map[monitor.Channel]notify.Sender {
+	senders := make(map[monitor.Channel]notify.Sender)
+
 	if cfg.TelegramToken != "" {
-		sender = notify.NewTelegram(cfg.TelegramToken, cfg.TelegramChatID)
+		senders[monitor.ChannelTelegram] = notify.NewTelegram(cfg.TelegramToken, cfg.TelegramChatID)
 	}
 
-	return run(ctx, cfg, sender)
+	if cfg.SlackWebhookURL != "" {
+		senders[monitor.ChannelSlack] = notify.NewSlack(cfg.SlackWebhookURL)
+	}
+
+	return senders
 }

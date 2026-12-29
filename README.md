@@ -3,7 +3,7 @@
 [![ci](https://github.com/sonaneir/uptime/actions/workflows/ci.yml/badge.svg)](https://github.com/sonaneir/uptime/actions/workflows/ci.yml)
 
 Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
-It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram.
+It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram and Slack.
 
 ```text
 🔴 DOWN: Website
@@ -22,6 +22,7 @@ Reason: got status 503, want 200
 - **Four kinds of checks:** HTTP(S) status, TCP port, DNS record, TLS certificate expiry
 - **No false alarms:** an incident opens after several failures in a row and resolves after several successes
 - **No lost alerts:** a notification is saved in the same transaction as the incident and retried until it is delivered
+- **Independent channels:** a broken channel is retried on its own and does not delay the others
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
@@ -73,10 +74,16 @@ It prints what was created, updated and disabled. A monitor that is not in the f
 With Go installed, `go run ./cmd/uptime apply -f monitors.yaml` does the same; `UPTIME_URL` or `-url` sets the address
 of another server.
 
-### Telegram alerts
+### Alerts
 
-Create a bot with [@BotFather](https://t.me/BotFather), press **Start** in the chat with it, and put the bot token
-and your chat ID into `.env`. Without them the service works, but sends no alerts.
+Alerts go to every channel that has settings in `.env`. Without any the service works, but sends no alerts.
+
+- **Telegram:** create a bot with [@BotFather](https://t.me/BotFather), press **Start** in the chat with it,
+  and set the bot token and your chat ID.
+- **Slack:** create an app at [api.slack.com/apps](https://api.slack.com/apps), turn on **Incoming Webhooks**,
+  add a webhook to a channel and set its URL.
+
+After a change run `docker compose up -d`.
 
 ## Run on a server
 
@@ -117,6 +124,12 @@ from `main` and repeat the last two commands. Going back does not undo migration
 docker compose exec -T db pg_dump -U uptime uptime > backup.sql
 ```
 
+If Docker needs `sudo`, run the whole line with it, or it can hang on the password prompt:
+
+```bash
+sudo sh -c 'docker compose exec -T db pg_dump -U uptime uptime > backup.sql'
+```
+
 ## Monitors
 
 | Request | What it does |
@@ -155,7 +168,7 @@ The full description is in [api/openapi.yaml](api/openapi.yaml). A monitor has t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="The REST API updates the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to Telegram." src="docs/images/architecture-light.svg">
+  <img alt="The REST API updates the scheduler, which sends jobs to the worker pool. Workers send results to the processor, which saves them in PostgreSQL. The notifier reads alerts from the database and sends them to every channel." src="docs/images/architecture-light.svg">
 </picture>
 
 It is one binary whose parts are connected by Go channels. The scheduler picks the next monitor from a min-heap,

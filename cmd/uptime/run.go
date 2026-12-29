@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,13 +30,15 @@ const (
 )
 
 // run starts all parts of the service and blocks until ctx is cancelled and they have stopped.
-// Alerts are off when sender is nil.
-func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
+// Every channel in senders gets all alerts. Alerts are off when there are none.
+func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]notify.Sender) error {
 	if err := storage.Migrate(ctx, cfg.DatabaseURL); err != nil {
 		return err
 	}
 
-	store, err := storage.New(ctx, cfg.DatabaseURL)
+	channels := slices.Sorted(maps.Keys(senders))
+
+	store, err := storage.New(ctx, cfg.DatabaseURL, channels...)
 	if err != nil {
 		return err
 	}
@@ -79,17 +83,19 @@ func run(ctx context.Context, cfg config.Config, sender notify.Sender) error {
 	wg.Go(func() { processor.Run(workCtx, results) })
 	wg.Go(func() { reload.run(ctx) })
 
-	if sender == nil {
-		slog.Warn("alerts are off: Telegram is not configured")
-	} else {
-		wg.Go(func() { notify.New(store, sender).Run(ctx) })
+	if len(senders) == 0 {
+		slog.Warn("alerts are off: no channel is configured")
+	}
+	// Channels work side by side, so a broken one does not delay the others.
+	for channel, sender := range senders {
+		wg.Go(func() { notify.New(store, channel, sender).Run(ctx) })
 	}
 
 	server := &http.Server{Handler: httpserver.NewHandler(store, reload.notify), ReadHeaderTimeout: readHeaderTimeout}
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
 
-	slog.Info("service started", "monitors", len(monitors), "workers", cfg.Workers, "addr", listener.Addr().String())
+	slog.Info("service started", "monitors", len(monitors), "workers", cfg.Workers, "channels", channels, "addr", listener.Addr().String())
 
 	select {
 	case <-ctx.Done():
