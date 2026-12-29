@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -36,7 +38,7 @@ func TestStatusIsPublicWithoutDetails(t *testing.T) {
 	t.Cleanup(store.Close)
 
 	id, err := store.CreateMonitor(t.Context(), monitor.Monitor{
-		Name: "Site", Type: monitor.TypeHTTP, Target: "https://secret-target.example.com",
+		Name: "<b>Site</b>", Type: monitor.TypeHTTP, Target: "https://secret-target.example.com",
 		Interval: time.Minute, Timeout: time.Second, FailureThreshold: 1, RecoveryThreshold: 1, Enabled: true,
 	})
 	require.NoError(t, err)
@@ -46,6 +48,13 @@ func TestStatusIsPublicWithoutDetails(t *testing.T) {
 	require.NoError(t, store.OpenIncident(t.Context(), id, now, "secret-reason"))
 
 	handler := NewHandler(store, nil)
+
+	page := get(t, handler, "/")
+	assert.Equal(t, http.StatusOK, page.Code)
+	assert.Equal(t, "text/html; charset=utf-8", page.Header().Get("Content-Type"))
+	assert.Contains(t, page.Header().Get("Content-Security-Policy"), "default-src 'none'")
+	assert.Contains(t, page.Body.String(), "0 of 1 services are up")
+	assert.Contains(t, page.Body.String(), "&lt;b&gt;Site&lt;/b&gt;", "the name must be escaped")
 
 	api := get(t, handler, "/api/v1/status")
 	assert.Equal(t, http.StatusOK, api.Code)
@@ -69,7 +78,9 @@ func TestStatusIsPublicWithoutDetails(t *testing.T) {
 	assert.Zero(t, *days[29].Uptime)
 	assert.Equal(t, now.UTC().Format(time.DateOnly), days[29].Date)
 
-	assert.NotContains(t, api.Body.String(), "secret")
+	for _, response := range []string{page.Body.String(), api.Body.String()} {
+		assert.NotContains(t, response, "secret")
+	}
 }
 
 // fakeStatuses counts how often it is read.
@@ -90,19 +101,114 @@ func TestStatusIsCached(t *testing.T) {
 		store := &fakeStatuses{err: errors.New("secret database error")}
 		handler := NewHandler(store, nil)
 
-		failed := get(t, handler, "/api/v1/status")
-		assert.Equal(t, http.StatusInternalServerError, failed.Code)
-		assert.NotContains(t, failed.Body.String(), "secret")
+		page := get(t, handler, "/")
+		assert.Equal(t, http.StatusInternalServerError, page.Code)
+		assert.NotContains(t, page.Body.String(), "secret")
+		assert.Equal(t, http.StatusInternalServerError, get(t, handler, "/api/v1/status").Code)
 
 		// An error is not remembered.
 		store.err, store.reads = nil, 0
 		for range 3 {
+			assert.Equal(t, http.StatusOK, get(t, handler, "/").Code)
 			assert.JSONEq(t, `{"monitors":[]}`, get(t, handler, "/api/v1/status").Body.String())
 		}
 		assert.Equal(t, 1, store.reads)
 
 		time.Sleep(statusTTL)
-		get(t, handler, "/api/v1/status")
+		get(t, handler, "/")
 		assert.Equal(t, 2, store.reads)
 	})
+}
+
+func TestStatusPageAssets(t *testing.T) {
+	handler := NewHandler(&fakeStatuses{}, nil)
+
+	assets := regexp.MustCompile(`(?:href|src)="([^"]+)"`).FindAllStringSubmatch(get(t, handler, "/").Body.String(), -1)
+	require.Len(t, assets, 3)
+
+	for _, asset := range assets {
+		require.True(t, strings.HasPrefix(asset[1], "/static/"), "%s must be served by us", asset[1])
+
+		rec := get(t, handler, asset[1])
+		assert.Equal(t, http.StatusOK, rec.Code, asset[1])
+		assert.NotEmpty(t, rec.Body.String())
+		assert.Contains(t, rec.Header().Get("Cache-Control"), "immutable")
+	}
+
+	missing := get(t, handler, "/static/nope.css")
+	assert.Equal(t, http.StatusNotFound, missing.Code)
+	assert.NotContains(t, missing.Header().Get("Cache-Control"), "immutable")
+	assert.Equal(t, http.StatusNotFound, get(t, handler, "/static/").Code)
+}
+
+func TestStatusPageSummary(t *testing.T) {
+	const up, down, planned, unknown = monitor.StateUp, monitor.StateDown, monitor.StateMaintenance, monitor.StateUnknown
+
+	tests := []struct {
+		want   string
+		states []monitor.State
+	}{
+		{"No data yet", nil},
+		{"No data yet", []monitor.State{unknown}},
+		{"Everything is up", []monitor.State{up, unknown}},
+		{"1 of 2 services are up", []monitor.State{up, planned}},
+		{"1 of 3 services are up", []monitor.State{up, planned, down}},
+	}
+
+	for _, tt := range tests {
+		var statuses []monitor.Status
+		for _, s := range tt.states {
+			statuses = append(statuses, monitor.Status{State: s})
+		}
+		assert.Equal(t, tt.want, newStatusPage(statuses, time.Now()).Summary, tt.states)
+	}
+}
+
+func TestStatusPageOrder(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	statuses := []monitor.Status{
+		{Name: "site", State: monitor.StateUp, Days: []monitor.Day{{Checks: 200, Successful: 199}}},
+		{Name: "new", State: monitor.StateUnknown},
+		{Name: "mail", State: monitor.StateMaintenance, Until: now.Add(time.Hour)},
+		{Name: "db", State: monitor.StateDown, Since: now.Add(-125 * time.Minute)},
+		{Name: "api", State: monitor.StateDown, Since: now},
+	}
+
+	var got []string
+	for _, c := range newStatusPage(statuses, now).Cards {
+		got = append(got, c.Name+": "+c.Value+", "+c.Note)
+	}
+	assert.Equal(t, []string{
+		"db: Down, for 2 h 5 min",
+		"api: Down, for less than a minute",
+		"mail: Maintenance, until 13:00 UTC",
+		"site: 99.5%, uptime in 30 days",
+		"new: No data, waiting for the first check",
+	}, got)
+	assert.Equal(t, "site", statuses[0].Name, "the shared statuses must keep their order")
+}
+
+func TestUntilText(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+
+	assert.Equal(t, "23:59 UTC", untilText(now.Add(11*time.Hour+59*time.Minute), now))
+	assert.Equal(t, "30 Dec, 00:00 UTC", untilText(now.Add(12*time.Hour), now))
+}
+
+func TestDurationText(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		59 * time.Second: "less than a minute",
+		59 * time.Minute: "59 min",
+		24 * time.Hour:   "1 d 0 h",
+		75 * time.Hour:   "3 d 3 h",
+	} {
+		assert.Equal(t, want, durationText(d))
+	}
+}
+
+func TestDayLevel(t *testing.T) {
+	for successful, want := range map[int]string{1000: "good", 995: "good", 994: "partial", 950: "partial", 949: "bad", 0: "bad"} {
+		assert.Equal(t, want, dayLevel(monitor.Day{Checks: 1000, Successful: successful}), successful)
+	}
+	assert.Equal(t, "none", dayLevel(monitor.Day{}))
 }

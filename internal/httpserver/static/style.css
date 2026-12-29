@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eceef4, #13141b);
+  --card: light-dark(#ffffff, #1d1f2a);
+  --text: light-dark(#191b2a, #eceef8);
+  --muted: light-dark(#5d6178, #9a9fb8);
+  --good: light-dark(#7fcfa8, #2f7f5d);
+  --partial: light-dark(#f5b942, #d99a22);
+  --bad: light-dark(#e5484d, #f2555a);
+  --none: light-dark(#e6e8f0, #2c2f3d);
+  --down: light-dark(#cf3237, #b92c32);
+  --maintenance: light-dark(#3355d1, #93a8ff);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The page uses the whole width, and the space at the edges grows with the screen. */
+main { padding: clamp(28px, 5vw, 64px) clamp(20px, 5vw, 96px); }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 24px;
+  margin-bottom: 24px;
+}
+
+h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.2; letter-spacing: -0.02em; }
+header p, footer { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+footer { margin-top: 20px; }
+
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 22px;
+  border-radius: 20px;
+  background: var(--card);
+  container-type: inline-size;
+}
+
+h2 { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+
+strong {
+  margin-top: 8px;
+  font-size: clamp(18px, 16cqi, 40px); /* the longest word must fit into the narrowest card */
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+li p { margin-bottom: 18px; color: var(--muted); font-size: 14px; }
+
+.days { display: grid; grid-template-columns: repeat(10, 1fr); gap: clamp(2px, 1.5cqi, 5px); margin-top: auto; }
+.days span { aspect-ratio: 1; max-height: 36px; border-radius: clamp(3px, 1.6cqi, 6px); background: var(--none); }
+.days .good { background: var(--good); }
+.days .partial { background: var(--partial); }
+.days .bad { background: var(--bad); }
+
+.maintenance strong { color: var(--maintenance); }
+.unknown strong { color: var(--muted); }
+
+/* A service that is down takes the whole card, and its bad days become the brightest squares. */
+.down { background: var(--down); color: #ffffff; }
+.down p { color: #ffe1e1; }
+.down .days .none { background: #ffffff1f; }
+.down .days .good { background: #ffffff59; }
+.down .days .partial { background: #ffd98a; }
+.down .days .bad { background: #ffffff; }
+
+@media (max-width: 560px) {
+  ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  li { padding: 14px 14px 16px; border-radius: 16px; }
+  h2 { font-size: 14px; }
+  li p { margin-bottom: 14px; font-size: 12.5px; line-height: 1.4; }
+}

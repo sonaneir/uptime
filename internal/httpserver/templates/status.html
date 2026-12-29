@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
+  <title>{{.Summary}} · Status</title>
+  <link rel="stylesheet" href="{{asset "style.css"}}">
+  <link rel="icon" href="{{asset "icon.svg"}}" type="image/svg+xml">
+  <script src="{{asset "htmx.min.js"}}" defer></script>
+</head>
+<body>
+  <main>
+    {{/* HTMX loads this page again and replaces only this block. Without JavaScript the page still works. */ -}}
+    <div id="status" hx-get="/" hx-trigger="every 30s" hx-select="#status" hx-swap="outerHTML">
+      <header>
+        <h1>{{.Summary}}</h1>
+        <p>Updated <time datetime="{{.UpdatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.UpdatedAt.Format "15:04:05 UTC"}}</time></p>
+      </header>
+
+      {{if .Cards -}}
+      <ul>
+        {{range .Cards -}}
+        <li class="{{.Level}}">
+          <h2>{{.Name}}</h2>
+          <strong>{{.Value}}</strong>
+          <p>{{.Note}}</p>
+          <div class="days" role="img" aria-label="Uptime over the last 30 days: {{.Uptime}}">
+            {{range .Days}}<span class="{{.Level}}" title="{{.Title}}"></span>{{end}}
+          </div>
+        </li>
+        {{- end}}
+      </ul>
+      <footer>Each square is one day (UTC), the last one is today.</footer>
+      {{- else -}}
+      <p>There are no monitors yet.</p>
+      {{- end}}
+    </div>
+  </main>
+</body>
+</html>

@@ -15,15 +15,19 @@ func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monito
 	const query = `
 		SELECT m.id, m.name,
 			CASE
-				WHEN EXISTS (
-					SELECT 1 FROM maintenance_windows w
-					WHERE (w.monitor_id = m.id OR w.monitor_id IS NULL) AND w.starts_at <= $1 AND w.ends_at > $1
-				) THEN 'maintenance'
-				WHEN EXISTS (SELECT 1 FROM incidents i WHERE i.monitor_id = m.id AND i.resolved_at IS NULL) THEN 'down'
+				WHEN w.ends_at IS NOT NULL THEN 'maintenance'
+				WHEN i.started_at IS NOT NULL THEN 'down'
 				WHEN EXISTS (SELECT 1 FROM checks c WHERE c.monitor_id = m.id) THEN 'up'
 				ELSE 'unknown'
-			END
+			END,
+			i.started_at, w.ends_at
 		FROM monitors m
+		LEFT JOIN incidents i ON i.monitor_id = m.id AND i.resolved_at IS NULL
+		LEFT JOIN LATERAL (
+			SELECT max(ends_at) AS ends_at
+			FROM maintenance_windows
+			WHERE (monitor_id = m.id OR monitor_id IS NULL) AND starts_at <= $1 AND ends_at > $1
+		) w ON TRUE
 		WHERE m.enabled
 		ORDER BY m.id`
 
@@ -39,9 +43,18 @@ func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monito
 	index := make(map[int64]int)
 
 	var id int64
-	var status monitor.Status
-	_, err = pgx.ForEachRow(rows, []any{&id, &status.Name, &status.State}, func() error {
-		status.Days = make([]monitor.Day, days)
+	var name string
+	var state monitor.State
+	var since, until *time.Time
+	_, err = pgx.ForEachRow(rows, []any{&id, &name, &state, &since, &until}, func() error {
+		status := monitor.Status{Name: name, State: state, Days: make([]monitor.Day, days)}
+		switch {
+		case state == monitor.StateDown && since != nil:
+			status.Since = since.UTC()
+		case state == monitor.StateMaintenance && until != nil:
+			status.Until = until.UTC()
+		}
+
 		for i := range status.Days {
 			status.Days[i].Date = first.AddDate(0, 0, i)
 		}

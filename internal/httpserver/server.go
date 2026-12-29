@@ -40,6 +40,9 @@ func NewHandler(store Store, changed func()) http.Handler {
 	maintenance := maintenanceHandler{store: store}
 	status := &statusHandler{store: store}
 
+	r.Get("/", status.page)
+	r.Get("/static/{file}", handleStatic)
+
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/status", status.get)
 

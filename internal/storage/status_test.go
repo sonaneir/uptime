@@ -53,8 +53,8 @@ func TestStatuses(t *testing.T) {
 	}
 	assert.Equal(t, []monitor.Status{
 		{Name: "up", State: monitor.StateUp, Days: days([2]int{2, 1}, [2]int{}, [2]int{1, 1})},
-		{Name: "down", State: monitor.StateDown, Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
-		{Name: "planned", State: monitor.StateMaintenance, Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
+		{Name: "down", State: monitor.StateDown, Since: now, Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
+		{Name: "planned", State: monitor.StateMaintenance, Until: now.Add(time.Hour), Days: days([2]int{}, [2]int{}, [2]int{1, 0})},
 		{Name: "new", State: monitor.StateUnknown, Days: days([2]int{}, [2]int{}, [2]int{})},
 	}, statuses)
 
