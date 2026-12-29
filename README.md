@@ -25,6 +25,7 @@ Address: https://example.com
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
 - **Admin page:** monitors are managed in a browser, behind a password
+- **HTTPS:** nginx with a free certificate that renews itself, switched on with two settings
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
 - **Clean shutdown:** running checks finish and their results are saved
@@ -111,7 +112,29 @@ does not have to build anything. You need Docker with Compose and Git.
 3. Create a token and add monitors as in the quick start.
 
 The containers start again after a reboot. PostgreSQL has no published port, and the HTTP port listens
-only on `127.0.0.1`, so neither can be reached from the internet.
+only on `127.0.0.1`, so neither can be reached from the internet. To open the site, see below.
+
+### Open it to the internet
+
+You need a domain with a DNS record of type `A` that points to the server, and open ports 80 and 443.
+The [status page](#status-page) becomes public, so check the names of your monitors first.
+
+1. Set both lines in `.env`:
+
+   ```bash
+   COMPOSE_PROFILES=https
+   UPTIME_DOMAIN=status.example.com
+   ```
+
+2. Start nginx:
+
+   ```bash
+   docker compose up -d --no-build
+   ```
+
+It gets a certificate from [Let's Encrypt](https://letsencrypt.org) in about a minute, renews it later
+and sends visitors from HTTP to HTTPS. If the site does not open, run `docker compose logs nginx`.
+Port 8080 stays closed from the internet.
 
 ### Update
 
@@ -202,7 +225,7 @@ The database allows only one open incident per monitor.
 
 The reasons behind the main decisions are in [docs/adr](docs/adr).
 
-**Stack:** Go, PostgreSQL, pgx, goose, viper, slog, testify, testcontainers, golangci-lint, HTMX, Docker, GitHub Actions.
+**Stack:** Go, PostgreSQL, pgx, goose, viper, slog, testify, testcontainers, golangci-lint, HTMX, nginx, Docker, GitHub Actions.
 
 ## Development
 
@@ -215,7 +238,7 @@ golangci-lint run ./...
 
 ## Roadmap
 
-- **v0.2:** monitors in a YAML file, admin page
+- **v0.2:** sign-in with Google and GitHub
 - **v0.3:** Prometheus metrics, Grafana dashboard, tracing, load testing
 - **v1.0:** workers in several regions, Helm chart
 

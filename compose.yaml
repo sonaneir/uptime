@@ -51,5 +51,25 @@ services:
     stop_grace_period: 20s
     logging: *logging
 
+  # Opens the service to the internet over HTTPS. It is off until .env has COMPOSE_PROFILES=https.
+  nginx:
+    image: nginx:1.30-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on:
+      - uptime
+    environment:
+      UPTIME_DOMAIN: ${UPTIME_DOMAIN:-}
+      NGINX_ENVSUBST_FILTER: ^UPTIME_
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+    volumes:
+      - ./deploy/nginx:/etc/nginx/templates:ro
+      - certificates:/var/cache/nginx/acme
+    ports:
+      - 80:80
+      - 443:443
+    logging: *logging
+
 volumes:
   db-data:
+  certificates:
