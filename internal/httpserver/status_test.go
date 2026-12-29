@@ -181,11 +181,18 @@ func TestStatusPageOrder(t *testing.T) {
 	assert.Equal(t, []string{
 		"db: Down, for 2 h 5 min",
 		"api: Down, for less than a minute",
-		"mail: Maintenance, planned until 29 Dec, 13:00 UTC",
+		"mail: Maintenance, until 13:00 UTC",
 		"site: 99.5%, uptime in 30 days",
 		"new: No data, waiting for the first check",
 	}, got)
 	assert.Equal(t, "site", statuses[0].Name, "the shared statuses must keep their order")
+}
+
+func TestUntilText(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+
+	assert.Equal(t, "23:59 UTC", untilText(now.Add(11*time.Hour+59*time.Minute), now))
+	assert.Equal(t, "30 Dec, 00:00 UTC", untilText(now.Add(12*time.Hour), now))
 }
 
 func TestDurationText(t *testing.T) {

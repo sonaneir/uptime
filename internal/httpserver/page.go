@@ -155,7 +155,7 @@ func newStatusCard(s monitor.Status, now time.Time) statusCard {
 		card.Level, card.Value, card.Note = "down", "Down", "for "+durationText(now.Sub(s.Since))
 	case monitor.StateMaintenance:
 		card.Level, card.Value = "maintenance", "Maintenance"
-		card.Note = "planned until " + s.Until.Format("2 Jan, 15:04 UTC")
+		card.Note = "until " + untilText(s.Until, now)
 	case monitor.StateUp:
 		card.Level, card.Value, card.Note = "up", card.Uptime, "uptime in 30 days"
 	default:
@@ -194,6 +194,15 @@ func uptimeText(d monitor.Day) string {
 	}
 
 	return fmt.Sprintf("%.4g%%", uptime)
+}
+
+// untilText leaves out the date when it is today, so the text fits into one line of a narrow card.
+func untilText(until, now time.Time) string {
+	if until.UTC().Format(time.DateOnly) == now.UTC().Format(time.DateOnly) {
+		return until.UTC().Format("15:04 UTC")
+	}
+
+	return until.UTC().Format("2 Jan, 15:04 UTC")
 }
 
 // durationText returns the two largest units, for example "2 h 5 min".

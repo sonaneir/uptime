@@ -1,7 +1,5 @@
 # uptime
 
-[![ci](https://github.com/sonaneir/uptime/actions/workflows/ci.yml/badge.svg)](https://github.com/sonaneir/uptime/actions/workflows/ci.yml)
-
 Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
 It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram, Slack and email.
 
