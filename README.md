@@ -24,7 +24,7 @@ Address: https://example.com
 - **Independent channels:** a broken channel is retried on its own and does not delay the others
 - **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
 - **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
-- **Admin page:** monitors are managed in a browser, behind a password
+- **Admin page:** monitors are managed in a browser, behind a password or a GitHub account
 - **HTTPS:** nginx with a free certificate that renews itself, switched on with two settings
 - **REST API:** monitors change without a restart, every request needs a token
 - **Survives restarts:** failure counters are restored from the stored checks
@@ -176,6 +176,16 @@ At `/admin` you can add, change, turn off and delete monitors. The page is off u
 2. Put the line into `.env`, with the single quotes, and run `docker compose up -d`.
 
 A new password signs out every browser.
+
+You can also sign in with GitHub. The password stays as a backup:
+
+1. On GitHub open Settings → Developer settings → OAuth apps and register a new app. The callback URL is
+   `https://<your domain>/admin/login/github/callback`. Create a client secret.
+2. Find the ID of your account: it is `id` at `https://api.github.com/users/<your name>`.
+3. Put `UPTIME_GITHUB_CLIENT_ID`, `UPTIME_GITHUB_CLIENT_SECRET` and `UPTIME_GITHUB_USER_ID` into `.env`
+   and run `docker compose up -d`.
+
+Only the account with this ID gets in.
 
 ## Monitors
 

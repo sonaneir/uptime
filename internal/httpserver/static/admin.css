@@ -47,6 +47,9 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .panel > p { margin-bottom: 10px; color: var(--muted); }
 .panel > p strong { color: var(--text); font-weight: 600; }
 .sign-in { max-width: 340px; margin: 12vh auto 0; padding: 0 16px; }
+.sign-in .button { width: 100%; text-align: center; }
+.sign-in .outline { margin-top: 8px; }
+.sign-in .error { color: var(--down); }
 .sign-in .logo { justify-content: center; margin-bottom: 16px; }
 
 label { display: block; font-size: 13px; font-weight: 500; }

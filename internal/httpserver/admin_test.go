@@ -40,7 +40,9 @@ func newAdmin(t *testing.T, changed func()) (*browser, *storage.Store) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(adminPassword), bcrypt.MinCost)
 	require.NoError(t, err)
 
-	return &browser{t: t, handler: NewHandler(store, string(hash), changed), cookies: map[string]*http.Cookie{}}, store
+	admin := Admin{PasswordHash: string(hash), GitHub: &fakeGitHub{}, GitHubUserID: ownerID}
+
+	return &browser{t: t, handler: NewHandler(store, admin, changed), cookies: map[string]*http.Cookie{}}, store
 }
 
 func (b *browser) send(method, path string, form url.Values, headers ...string) *httptest.ResponseRecorder {
@@ -144,7 +146,7 @@ func TestAdminRejectsOtherSites(t *testing.T) {
 }
 
 func TestAdminChecksOnePasswordAtATime(t *testing.T) {
-	h := newAdminHandler(nil, nil, "", nil)
+	h := newAdminHandler(nil, nil, Admin{}, nil)
 	h.checking <- struct{}{}
 
 	rec := httptest.NewRecorder()
@@ -153,5 +155,5 @@ func TestAdminChecksOnePasswordAtATime(t *testing.T) {
 }
 
 func TestAdminIsOffWithoutPassword(t *testing.T) {
-	assert.Equal(t, http.StatusNotFound, get(t, NewHandler(&fakeStatuses{}, "", nil), loginPath).Code)
+	assert.Equal(t, http.StatusNotFound, get(t, NewHandler(&fakeStatuses{}, Admin{}, nil), loginPath).Code)
 }

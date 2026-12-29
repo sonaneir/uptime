@@ -27,7 +27,7 @@ func TestApplyCommand(t *testing.T) {
 	token := auth.NewToken()
 	require.NoError(t, store.CreateToken(t.Context(), "test", auth.HashToken(token)))
 
-	server := httptest.NewServer(httpserver.NewHandler(store, "", func() {}))
+	server := httptest.NewServer(httpserver.NewHandler(store, httpserver.Admin{}, func() {}))
 	defer server.Close()
 
 	t.Setenv("UPTIME_URL", server.URL+"/")

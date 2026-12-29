@@ -203,3 +203,32 @@ func TestLoadAdminPasswordHash(t *testing.T) {
 	require.ErrorContains(t, err, "UPTIME_ADMIN_PASSWORD_HASH")
 	assert.NotContains(t, err.Error(), "SECRET")
 }
+
+func TestLoadGitHub(t *testing.T) {
+	complete := map[string]string{
+		"UPTIME_DATABASE_URL":         "postgres://localhost/uptime",
+		"UPTIME_ADMIN_PASSWORD_HASH":  "$2a$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234",
+		"UPTIME_GITHUB_CLIENT_ID":     "id",
+		"UPTIME_GITHUB_CLIENT_SECRET": "hidden",
+		"UPTIME_GITHUB_USER_ID":       "42",
+	}
+	for key, value := range complete {
+		t.Setenv(key, value)
+	}
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "id", cfg.GitHubClientID)
+	assert.Equal(t, "hidden", cfg.GitHubClientSecret)
+	assert.Equal(t, int64(42), cfg.GitHubUserID)
+
+	for _, missing := range []string{
+		"UPTIME_ADMIN_PASSWORD_HASH", "UPTIME_GITHUB_CLIENT_ID", "UPTIME_GITHUB_CLIENT_SECRET", "UPTIME_GITHUB_USER_ID",
+	} {
+		t.Setenv(missing, "")
+		_, err := Load()
+		require.ErrorContains(t, err, missing)
+		assert.NotContains(t, err.Error(), "hidden")
+		t.Setenv(missing, complete[missing])
+	}
+}

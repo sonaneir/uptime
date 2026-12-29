@@ -38,7 +38,7 @@ func newAPIWithStore(
 
 	token := auth.NewToken()
 	require.NoError(t, store.CreateToken(t.Context(), "test", auth.HashToken(token)))
-	handler := NewHandler(store, "", changed)
+	handler := NewHandler(store, Admin{}, changed)
 
 	return func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
@@ -148,7 +148,7 @@ func TestMonitorsAPIInvalidInput(t *testing.T) {
 func TestMonitorsAPIRequiresToken(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
 		rec := httptest.NewRecorder()
-		NewHandler(nil, "", nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, "/api/v1/monitors", nil))
+		NewHandler(nil, Admin{}, nil).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), method, "/api/v1/monitors", nil))
 		assert.Equal(t, http.StatusUnauthorized, rec.Code, method)
 	}
 }
