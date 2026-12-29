@@ -350,4 +350,4 @@ components:
                   required: [date]
                   properties:
                     date: { type: string, format: date }
-                    uptime_percent: { type: number, description: Missing when there were no checks }
+                    uptime_percent: { type: number, description: Missing when there were no checks outside maintenance }
