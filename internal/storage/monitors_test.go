@@ -18,7 +18,7 @@ func newStore(t *testing.T) *Store {
 	dsn := testdb.New(t)
 	require.NoError(t, Migrate(t.Context(), dsn))
 
-	store, err := New(t.Context(), dsn)
+	store, err := New(t.Context(), dsn, monitor.ChannelTelegram, monitor.ChannelSlack)
 	require.NoError(t, err)
 	t.Cleanup(store.Close)
 
@@ -80,7 +80,7 @@ func TestDeleteMonitorWithHistory(t *testing.T) {
 	err = store.OpenIncident(t.Context(), id, startedAt, "timeout")
 	require.NoError(t, err)
 
-	require.Len(t, pending(t, store), 1)
+	require.Len(t, pending(t, store, monitor.ChannelTelegram), 1)
 
 	err = store.DeleteMonitor(t.Context(), id)
 	require.NoError(t, err)
@@ -89,5 +89,5 @@ func TestDeleteMonitorWithHistory(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, checks)
 
-	require.Len(t, pending(t, store), 0)
+	require.Len(t, pending(t, store, monitor.ChannelTelegram), 0)
 }

@@ -30,6 +30,7 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("UPTIME_WORKERS", "25")
 	t.Setenv("UPTIME_TELEGRAM_TOKEN", "123:abc")
 	t.Setenv("UPTIME_TELEGRAM_CHAT_ID", "-42")
+	t.Setenv("UPTIME_SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T/B/X")
 
 	cfg, err := Load()
 	require.NoError(t, err)
@@ -40,6 +41,8 @@ func TestLoadOverrides(t *testing.T) {
 
 		TelegramToken:  "123:abc",
 		TelegramChatID: "-42",
+
+		SlackWebhookURL: "https://hooks.slack.com/services/T/B/X",
 	}, cfg)
 }
 
@@ -71,6 +74,18 @@ func TestLoadTelegramWithoutChat(t *testing.T) {
 	_, err := Load()
 	require.ErrorContains(t, err, "UPTIME_TELEGRAM_CHAT_ID")
 	assert.NotContains(t, err.Error(), "123:abc")
+}
+
+func TestLoadSlackURL(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+
+	for _, address := range []string{"hooks.slack.com/SECRET", "/SECRET", "https://SECRET\n", "ftp://slack.com/SECRET"} {
+		t.Setenv("UPTIME_SLACK_WEBHOOK_URL", address)
+
+		_, err := Load()
+		require.ErrorContains(t, err, "UPTIME_SLACK_WEBHOOK_URL", address)
+		assert.NotContains(t, err.Error(), "SECRET")
+	}
 }
 
 func TestLoadMonitors(t *testing.T) {

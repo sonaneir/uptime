@@ -38,6 +38,7 @@ services:
       UPTIME_WORKERS: ${UPTIME_WORKERS:-10}
       UPTIME_TELEGRAM_TOKEN: ${UPTIME_TELEGRAM_TOKEN:-}
       UPTIME_TELEGRAM_CHAT_ID: ${UPTIME_TELEGRAM_CHAT_ID:-}
+      UPTIME_SLACK_WEBHOOK_URL: ${UPTIME_SLACK_WEBHOOK_URL:-}
     ports:
       - 127.0.0.1:8080:8080
     # Longer than the 15 seconds that the service gives running checks.

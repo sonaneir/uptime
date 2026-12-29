@@ -18,7 +18,7 @@ const (
 
 // Store is the notification queue.
 type Store interface {
-	PendingNotifications(ctx context.Context, limit int) ([]monitor.Notification, error)
+	PendingNotifications(ctx context.Context, channel monitor.Channel, limit int) ([]monitor.Notification, error)
 	MarkNotificationSent(ctx context.Context, id int64) error
 	RetryNotification(ctx context.Context, id int64, delay time.Duration) error
 }
@@ -28,15 +28,16 @@ type Sender interface {
 	Send(ctx context.Context, text string) error
 }
 
-// Notifier sends queued notifications and retries failed ones.
+// Notifier sends the queued notifications of one channel and retries failed ones.
 type Notifier struct {
-	store  Store
-	sender Sender
+	store   Store
+	channel monitor.Channel
+	sender  Sender
 }
 
-// New returns a notifier that takes messages from store and delivers them with sender.
-func New(store Store, sender Sender) *Notifier {
-	return &Notifier{store: store, sender: sender}
+// New returns a notifier that takes messages of the channel from store and delivers them with sender.
+func New(store Store, channel monitor.Channel, sender Sender) *Notifier {
+	return &Notifier{store: store, channel: channel, sender: sender}
 }
 
 // Run checks the queue until ctx is cancelled.
@@ -46,7 +47,7 @@ func (n *Notifier) Run(ctx context.Context) {
 
 	for {
 		if err := n.sendPending(ctx); err != nil && ctx.Err() == nil {
-			slog.ErrorContext(ctx, "send notifications", "error", err)
+			slog.ErrorContext(ctx, "send notifications", "channel", n.channel, "error", err)
 		}
 
 		select {
@@ -58,7 +59,7 @@ func (n *Notifier) Run(ctx context.Context) {
 }
 
 func (n *Notifier) sendPending(ctx context.Context) error {
-	pending, err := n.store.PendingNotifications(ctx, batchSize)
+	pending, err := n.store.PendingNotifications(ctx, n.channel, batchSize)
 	if err != nil {
 		return err
 	}
@@ -86,7 +87,7 @@ func (n *Notifier) deliver(ctx context.Context, p monitor.Notification) error {
 
 	delay := retryDelay(p.Attempts)
 	slog.WarnContext(ctx, "notification is not delivered",
-		"notification_id", p.ID, "retry_in", delay, "error", sendErr)
+		"channel", n.channel, "notification_id", p.ID, "retry_in", delay, "error", sendErr)
 
 	return n.store.RetryNotification(ctx, p.ID, delay)
 }

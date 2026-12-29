@@ -10,37 +10,45 @@ import (
 	"github.com/sonaneir/uptime/internal/monitor"
 )
 
-// queueNotification runs inside the transaction that changes the incident.
-func queueNotification(ctx context.Context, tx pgx.Tx, incidentID int64, event monitor.Event) error {
-	const query = `INSERT INTO notifications (incident_id, event, next_attempt_at) VALUES ($1, $2, now())`
+// queueNotifications adds one row per channel. It runs inside the transaction that changes the incident.
+func (s *Store) queueNotifications(ctx context.Context, tx pgx.Tx, incidentID int64, event monitor.Event) error {
+	const query = `
+		INSERT INTO notifications (incident_id, event, channel, next_attempt_at)
+		VALUES ($1, $2, $3, now())`
 
-	if _, err := tx.Exec(ctx, query, incidentID, event); err != nil {
-		return fmt.Errorf("queue notification: %w", err)
+	for _, channel := range s.channels {
+		if _, err := tx.Exec(ctx, query, incidentID, event, channel); err != nil {
+			return fmt.Errorf("queue notification for %s: %w", channel, err)
+		}
 	}
 
 	return nil
 }
 
-// PendingNotifications returns up to limit notifications that are due for delivery.
+// PendingNotifications returns up to limit notifications that are due for delivery to the channel.
 // A message about recovery waits until the message about the failure is sent.
-func (s *Store) PendingNotifications(ctx context.Context, limit int) ([]monitor.Notification, error) {
+func (s *Store) PendingNotifications(
+	ctx context.Context, channel monitor.Channel, limit int,
+) ([]monitor.Notification, error) {
 	const query = `
 		SELECT n.id, n.event, m.name, i.reason, i.started_at, i.resolved_at, n.attempts
 		FROM notifications n
 		JOIN incidents i ON i.id = n.incident_id
 		JOIN monitors m ON m.id = i.monitor_id
-		WHERE n.sent_at IS NULL
+		WHERE n.channel = $1
+			AND n.sent_at IS NULL
 			AND n.next_attempt_at <= now()
 			AND NOT EXISTS (
 				SELECT 1 FROM notifications earlier
 				WHERE earlier.incident_id = n.incident_id
+					AND earlier.channel = n.channel
 					AND earlier.id < n.id
 					AND earlier.sent_at IS NULL
 			)
 		ORDER BY n.id
-		LIMIT $1`
+		LIMIT $2`
 
-	rows, err := s.pool.Query(ctx, query, limit)
+	rows, err := s.pool.Query(ctx, query, channel, limit)
 	if err != nil {
 		return nil, fmt.Errorf("pending notifications: %w", err)
 	}

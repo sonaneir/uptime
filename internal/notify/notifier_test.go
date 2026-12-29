@@ -19,7 +19,7 @@ type fakeQueue struct {
 	sent     bool
 }
 
-func (q *fakeQueue) PendingNotifications(context.Context, int) ([]monitor.Notification, error) {
+func (q *fakeQueue) PendingNotifications(context.Context, monitor.Channel, int) ([]monitor.Notification, error) {
 	if q.sent || time.Now().Before(q.next) {
 		return nil, nil
 	}
@@ -51,7 +51,7 @@ func TestNotifierRetries(t *testing.T) {
 		start := time.Now()
 		var sentAt []time.Duration
 		queue := &fakeQueue{}
-		notifier := New(queue, senderFunc(func() error {
+		notifier := New(queue, monitor.ChannelTelegram, senderFunc(func() error {
 			sentAt = append(sentAt, time.Since(start))
 			if len(sentAt) < 4 {
 				return errors.New("telegram is down")
@@ -74,7 +74,7 @@ func TestNotifierSavesDeliveryDuringShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	queue := &fakeQueue{}
 
-	New(queue, senderFunc(func() error {
+	New(queue, monitor.ChannelTelegram, senderFunc(func() error {
 		cancel()
 		return nil
 	})).Run(ctx)
