@@ -1,0 +1,100 @@
+package storage
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/sonaneir/uptime/internal/monitor"
+)
+
+// Statuses returns the state of every enabled monitor at the time now and its last days, today included.
+func (s *Store) Statuses(ctx context.Context, now time.Time, days int) ([]monitor.Status, error) {
+	const query = `
+		SELECT m.id, m.name,
+			CASE
+				WHEN EXISTS (
+					SELECT 1 FROM maintenance_windows w
+					WHERE (w.monitor_id = m.id OR w.monitor_id IS NULL) AND w.starts_at <= $1 AND w.ends_at > $1
+				) THEN 'maintenance'
+				WHEN EXISTS (SELECT 1 FROM incidents i WHERE i.monitor_id = m.id AND i.resolved_at IS NULL) THEN 'down'
+				WHEN EXISTS (SELECT 1 FROM checks c WHERE c.monitor_id = m.id) THEN 'up'
+				ELSE 'unknown'
+			END
+		FROM monitors m
+		WHERE m.enabled
+		ORDER BY m.id`
+
+	rows, err := s.pool.Query(ctx, query, now)
+	if err != nil {
+		return nil, fmt.Errorf("monitor states: %w", err)
+	}
+
+	today := now.UTC().Truncate(24 * time.Hour)
+	first := today.AddDate(0, 0, 1-days)
+
+	statuses := []monitor.Status{}
+	index := make(map[int64]int)
+
+	var id int64
+	var status monitor.Status
+	_, err = pgx.ForEachRow(rows, []any{&id, &status.Name, &status.State}, func() error {
+		status.Days = make([]monitor.Day, days)
+		for i := range status.Days {
+			status.Days[i].Date = first.AddDate(0, 0, i)
+		}
+
+		index[id] = len(statuses)
+		statuses = append(statuses, status)
+
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("monitor states: %w", err)
+	}
+
+	if err := s.countChecks(ctx, first, now, func(monitorID int64, day monitor.Day) {
+		// A monitor could be created or disabled between the two queries.
+		if i, ok := index[monitorID]; ok {
+			statuses[i].Days[int(day.Date.Sub(first)/(24*time.Hour))] = day
+		}
+	}); err != nil {
+		return nil, err
+	}
+
+	return statuses, nil
+}
+
+// countChecks calls add for every monitor and UTC day that has checks outside maintenance.
+func (s *Store) countChecks(ctx context.Context, from, to time.Time, add func(int64, monitor.Day)) error {
+	const query = `
+		SELECT c.monitor_id, date_trunc('day', c.checked_at, 'UTC'), count(*), count(*) FILTER (WHERE c.success)
+		FROM checks c
+		WHERE c.checked_at >= $1 AND c.checked_at <= $2
+			AND NOT EXISTS (
+				SELECT 1 FROM maintenance_windows w
+				WHERE (w.monitor_id = c.monitor_id OR w.monitor_id IS NULL)
+					AND w.starts_at <= c.checked_at AND w.ends_at > c.checked_at
+			)
+		GROUP BY 1, 2`
+
+	rows, err := s.pool.Query(ctx, query, from, to)
+	if err != nil {
+		return fmt.Errorf("count checks: %w", err)
+	}
+
+	var id int64
+	var day monitor.Day
+	if _, err := pgx.ForEachRow(rows, []any{&id, &day.Date, &day.Checks, &day.Successful}, func() error {
+		day.Date = day.Date.UTC()
+		add(id, day)
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("count checks: %w", err)
+	}
+
+	return nil
+}

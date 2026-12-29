@@ -17,6 +17,7 @@ type Store interface {
 	MonitorStore
 	HistoryStore
 	MaintenanceStore
+	StatusStore
 }
 
 // NewHandler returns the routes of the service. It calls changed after every change of the monitors.
@@ -37,26 +38,31 @@ func NewHandler(store Store, changed func()) http.Handler {
 	monitors := monitorsHandler{store: store, changed: changed}
 	history := historyHandler{store: store}
 	maintenance := maintenanceHandler{store: store}
+	status := &statusHandler{store: store}
 
 	r.Route("/api/v1", func(r chi.Router) {
-		r.Use(requireToken(store))
+		r.Get("/status", status.get)
 
-		r.Route("/monitors", func(r chi.Router) {
-			r.Get("/", monitors.list)
-			r.Post("/", monitors.create)
-			r.Put("/", monitors.apply)
-			r.Get("/{id}", monitors.get)
-			r.Delete("/{id}", monitors.delete)
-			r.Put("/{id}", monitors.update)
-			r.Get("/{id}/checks", history.checks)
-		})
+		r.Group(func(r chi.Router) {
+			r.Use(requireToken(store))
 
-		r.Get("/incidents", history.incidents)
+			r.Route("/monitors", func(r chi.Router) {
+				r.Get("/", monitors.list)
+				r.Post("/", monitors.create)
+				r.Put("/", monitors.apply)
+				r.Get("/{id}", monitors.get)
+				r.Delete("/{id}", monitors.delete)
+				r.Put("/{id}", monitors.update)
+				r.Get("/{id}/checks", history.checks)
+			})
 
-		r.Route("/maintenance-windows", func(r chi.Router) {
-			r.Get("/", maintenance.list)
-			r.Post("/", maintenance.create)
-			r.Delete("/{id}", maintenance.delete)
+			r.Get("/incidents", history.incidents)
+
+			r.Route("/maintenance-windows", func(r chi.Router) {
+				r.Get("/", maintenance.list)
+				r.Post("/", maintenance.create)
+				r.Delete("/{id}", maintenance.delete)
+			})
 		})
 	})
 
