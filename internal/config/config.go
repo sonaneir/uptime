@@ -16,6 +16,9 @@ type Config struct {
 	HTTPAddr    string `mapstructure:"http_addr"`
 	Workers     int    `mapstructure:"workers"`
 
+	// MetricsAddr is the private address of the metrics and profiles. They are off without it.
+	MetricsAddr string `mapstructure:"metrics_addr"`
+
 	// AdminPasswordHash comes from the command "uptime password". Without it the admin pages are off.
 	AdminPasswordHash string `mapstructure:"admin_password_hash"`
 
@@ -47,6 +50,7 @@ func Load() (Config, error) {
 	v.SetDefault("database_url", "")
 	v.SetDefault("http_addr", ":8080")
 	v.SetDefault("workers", 10)
+	v.SetDefault("metrics_addr", "")
 	v.SetDefault("admin_password_hash", "")
 	v.SetDefault("github_client_id", "")
 	v.SetDefault("github_client_secret", "")

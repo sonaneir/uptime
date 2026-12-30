@@ -232,3 +232,16 @@ func TestLoadGitHub(t *testing.T) {
 		t.Setenv(missing, complete[missing])
 	}
 }
+
+func TestLoadMetricsAddr(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Empty(t, cfg.MetricsAddr, "the port must be off by default")
+
+	t.Setenv("UPTIME_METRICS_ADDR", "127.0.0.1:9091")
+	cfg, err = Load()
+	require.NoError(t, err)
+	assert.Equal(t, "127.0.0.1:9091", cfg.MetricsAddr)
+}
