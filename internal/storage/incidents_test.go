@@ -138,6 +138,10 @@ func TestChannelsAreIndependent(t *testing.T) {
 	assert.Equal(t, monitor.EventResolved, telegram[0].Event)
 	assert.Zero(t, telegram[0].Attempts)
 	assert.Empty(t, pending(t, store, monitor.ChannelSlack))
+
+	counts, err := store.CountPendingNotifications(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, map[monitor.Channel]int{monitor.ChannelTelegram: 1, monitor.ChannelSlack: 2}, counts)
 }
 
 func TestIncidentRollback(t *testing.T) {

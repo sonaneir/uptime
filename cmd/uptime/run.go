@@ -51,7 +51,10 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 		return err
 	}
 
-	processor, err := incident.New(ctx, store, monitors)
+	stats := metrics.New(cfg.Workers)
+	stats.WatchQueue(store.CountPendingNotifications)
+
+	processor, err := incident.New(ctx, stats.Store(store), monitors)
 	if err != nil {
 		return err
 	}
@@ -62,7 +65,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	}
 
 	if cfg.MetricsAddr != "" {
-		stop, err := serveMetrics(ctx, cfg.MetricsAddr)
+		stop, err := serveMetrics(ctx, cfg.MetricsAddr, stats.Handler())
 		if err != nil {
 			return errors.Join(err, listener.Close())
 		}
@@ -89,7 +92,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 		defer close(jobs)
 		sched.Run(ctx)
 	})
-	wg.Go(func() { worker.New(cfg.Workers, checkers()).Run(workCtx, jobs, results) })
+	wg.Go(func() { worker.New(cfg.Workers, checkers(stats)).Run(workCtx, jobs, results) })
 	wg.Go(func() { processor.Run(workCtx, results) })
 	wg.Go(func() { reload.run(ctx) })
 
@@ -98,7 +101,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	}
 	// Channels work side by side, so a broken one does not delay the others.
 	for channel, sender := range senders {
-		wg.Go(func() { notify.New(store, channel, sender).Run(ctx) })
+		wg.Go(func() { notify.New(store, channel, stats.Sender(channel, sender)).Run(ctx) })
 	}
 
 	handler := httpserver.NewHandler(store, adminAccess(cfg), reload.notify)
@@ -130,13 +133,13 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 }
 
 // serveMetrics starts the private server. The monitoring goes on even if it fails later.
-func serveMetrics(ctx context.Context, addr string) (stop func(), err error) {
+func serveMetrics(ctx context.Context, addr string, handler http.Handler) (stop func(), err error) {
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("start metrics server: %w", err)
 	}
 
-	server := &http.Server{Handler: metrics.Handler(metrics.NewRegistry()), ReadHeaderTimeout: readHeaderTimeout}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: readHeaderTimeout}
 	go func() {
 		if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 			slog.ErrorContext(ctx, "metrics server", "error", err)
@@ -158,11 +161,16 @@ func adminAccess(cfg config.Config) httpserver.Admin {
 	return admin
 }
 
-func checkers() map[monitor.Type]checker.Checker {
-	return map[monitor.Type]checker.Checker{
+func checkers(stats *metrics.Metrics) map[monitor.Type]checker.Checker {
+	all := map[monitor.Type]checker.Checker{
 		monitor.TypeHTTP: checker.NewHTTPChecker(),
 		monitor.TypeTCP:  checker.NewTCPChecker(),
 		monitor.TypeDNS:  checker.NewDNSChecker(),
 		monitor.TypeTLS:  checker.NewTLSChecker(),
 	}
+	for kind, c := range all {
+		all[kind] = stats.Checker(kind, c)
+	}
+
+	return all
 }

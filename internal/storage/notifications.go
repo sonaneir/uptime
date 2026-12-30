@@ -61,6 +61,22 @@ func (s *Store) PendingNotifications(
 	return notifications, nil
 }
 
+// CountPendingNotifications returns how many notifications wait for delivery to every channel in use.
+func (s *Store) CountPendingNotifications(ctx context.Context) (map[monitor.Channel]int, error) {
+	const query = `SELECT count(*) FROM notifications WHERE channel = $1 AND sent_at IS NULL`
+
+	counts := make(map[monitor.Channel]int, len(s.channels))
+	for _, channel := range s.channels {
+		var n int
+		if err := s.pool.QueryRow(ctx, query, channel).Scan(&n); err != nil {
+			return nil, fmt.Errorf("count pending notifications: %w", err)
+		}
+		counts[channel] = n
+	}
+
+	return counts, nil
+}
+
 // MarkNotificationSent removes a delivered notification from the queue.
 func (s *Store) MarkNotificationSent(ctx context.Context, id int64) error {
 	const query = `UPDATE notifications SET sent_at = now() WHERE id = $1`
