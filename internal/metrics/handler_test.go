@@ -20,7 +20,7 @@ func get(t *testing.T, handler http.Handler, path string) string {
 }
 
 func TestHandler(t *testing.T) {
-	handler := Handler(NewRegistry())
+	handler := New(1).Handler()
 
 	assert.Contains(t, get(t, handler, "/metrics"), "go_goroutines ")
 	assert.Contains(t, get(t, handler, "/debug/pprof/"), "goroutine")

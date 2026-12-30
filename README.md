@@ -150,6 +150,16 @@ at `/debug/pprof/`. This port has no password, so it listens only on `127.0.0.1`
 ssh -L 9091:127.0.0.1:9091 your-server
 ```
 
+| Metric | Meaning |
+|---|---|
+| `uptime_checks_total` | Finished checks by `type` and `result` |
+| `uptime_check_duration_seconds` | How long checks take, by `type` |
+| `uptime_checks_running`, `uptime_workers` | Checks that run right now and the most that can |
+| `uptime_check_save_duration_seconds` | How long saving a check takes |
+| `uptime_check_save_errors_total` | Checks that were not saved |
+| `uptime_alerts_total` | Attempts to send an alert by `channel` and `result` |
+| `uptime_alerts_waiting` | Alerts in the queue by `channel` |
+
 ### Update
 
 ```bash
