@@ -141,6 +141,15 @@ It gets a certificate from [Let's Encrypt](https://letsencrypt.org) in about a m
 and sends visitors from HTTP to HTTPS. If the site does not open, run `docker compose logs nginx`.
 Port 8080 stays closed from the internet.
 
+### Metrics and profiles
+
+The service has [Prometheus](https://prometheus.io) metrics at `http://127.0.0.1:9091/metrics` and Go profiles
+at `/debug/pprof/`. This port has no password, so it listens only on `127.0.0.1`. From your own computer open it over SSH:
+
+```bash
+ssh -L 9091:127.0.0.1:9091 your-server
+```
+
 ### Update
 
 ```bash

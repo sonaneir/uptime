@@ -17,6 +17,7 @@ import (
 	"github.com/sonaneir/uptime/internal/config"
 	"github.com/sonaneir/uptime/internal/httpserver"
 	"github.com/sonaneir/uptime/internal/incident"
+	"github.com/sonaneir/uptime/internal/metrics"
 	"github.com/sonaneir/uptime/internal/monitor"
 	"github.com/sonaneir/uptime/internal/notify"
 	"github.com/sonaneir/uptime/internal/scheduler"
@@ -58,6 +59,14 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("start HTTP server: %w", err)
+	}
+
+	if cfg.MetricsAddr != "" {
+		stop, err := serveMetrics(ctx, cfg.MetricsAddr)
+		if err != nil {
+			return errors.Join(err, listener.Close())
+		}
+		defer stop()
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -118,6 +127,24 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	slog.Info("service stopped")
 
 	return err
+}
+
+// serveMetrics starts the private server. The monitoring goes on even if it fails later.
+func serveMetrics(ctx context.Context, addr string) (stop func(), err error) {
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("start metrics server: %w", err)
+	}
+
+	server := &http.Server{Handler: metrics.Handler(metrics.NewRegistry()), ReadHeaderTimeout: readHeaderTimeout}
+	go func() {
+		if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+			slog.ErrorContext(ctx, "metrics server", "error", err)
+		}
+	}()
+
+	// A profile that is being taken is not worth waiting for.
+	return func() { _ = server.Close() }, nil
 }
 
 // adminAccess returns the ways to sign in that have settings.

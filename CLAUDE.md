@@ -20,6 +20,7 @@ Check tool versions against the official documentation before adding or upgradin
 - `internal/incident`, `internal/notify` - incidents and alerts
 - `internal/storage` - PostgreSQL access; all SQL lives here
 - `internal/httpserver` - HTTP endpoints
+- `internal/metrics` - metrics and profiles on a private port
 - `internal/auth` - API tokens, the admin password, sessions, sign-in with GitHub
 - `internal/testdb` - PostgreSQL for tests
 - `api` - OpenAPI description, written before the handlers

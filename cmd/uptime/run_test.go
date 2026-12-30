@@ -25,15 +25,22 @@ import (
 
 const waitTimeout = 20 * time.Second
 
-// newConfig starts PostgreSQL and picks a free port for the API.
-func newConfig(t *testing.T) config.Config {
+// freeAddr returns an address that nobody listens on.
+func freeAddr(t *testing.T) string {
 	t.Helper()
 
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	require.NoError(t, listener.Close())
 
-	return config.Config{DatabaseURL: testdb.New(t), HTTPAddr: listener.Addr().String(), Workers: 2}
+	return listener.Addr().String()
+}
+
+// newConfig starts PostgreSQL and picks a free port for the API.
+func newConfig(t *testing.T) config.Config {
+	t.Helper()
+
+	return config.Config{DatabaseURL: testdb.New(t), HTTPAddr: freeAddr(t), Workers: 2}
 }
 
 // openStore migrates the database, so a test can fill it before the service starts.
@@ -202,6 +209,40 @@ func TestRunAppliesChanges(t *testing.T) {
 	before := hits.Load()
 	time.Sleep(500 * time.Millisecond)
 	assert.Equal(t, before, hits.Load(), "a deleted monitor must not be checked")
+
+	cancel()
+	require.NoError(t, receive(t, done, "the shutdown"))
+}
+
+func TestRunServesMetricsOnPrivatePort(t *testing.T) {
+	t.Parallel()
+
+	cfg := newConfig(t)
+	cfg.MetricsAddr = freeAddr(t)
+	done := make(chan error, 1)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { done <- run(ctx, cfg, nil) }()
+
+	get := func(addr, path string) int {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+path, nil)
+		require.NoError(t, err)
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
+		}
+		require.NoError(t, resp.Body.Close())
+
+		return resp.StatusCode
+	}
+	require.Eventually(t, func() bool { return get(cfg.HTTPAddr, "/health") == http.StatusOK }, waitTimeout, 20*time.Millisecond)
+
+	for _, path := range []string{"/metrics", "/debug/pprof/"} {
+		assert.Equal(t, http.StatusOK, get(cfg.MetricsAddr, path), path)
+		assert.Equal(t, http.StatusNotFound, get(cfg.HTTPAddr, path), "%s must not be public", path)
+	}
 
 	cancel()
 	require.NoError(t, receive(t, done, "the shutdown"))
