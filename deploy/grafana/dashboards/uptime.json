@@ -1,0 +1,290 @@
+{
+  "uid": "uptime",
+  "title": "Uptime",
+  "tags": ["uptime"],
+  "schemaVersion": 41,
+  "editable": false,
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Service",
+      "description": "Whether Prometheus can reach the service.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "mappings": [{"type": "value", "options": {"0": {"text": "Down"}, "1": {"text": "Up"}}}]
+        },
+        "overrides": []
+      },
+      "targets": [{"refId": "A", "expr": "up{job=\"uptime\"}", "legendFormat": ""}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Busy workers",
+      "description": "Close to 100% for a long time: checks wait for a free worker.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 0.7},
+              {"color": "red", "value": 0.9}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "avg_over_time(uptime_checks_running[1m]) / uptime_workers",
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Delay of checks, p95",
+      "description": "95% of checks start with this delay or a smaller one.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 1},
+              {"color": "red", "value": 10}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(uptime_schedule_delay_seconds_bucket[$__rate_interval])))",
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Alerts waiting",
+      "description": "Alerts that are not delivered yet.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "green", "value": null},
+              {"color": "yellow", "value": 1},
+              {"color": "red", "value": 10}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [{"refId": "A", "expr": "sum(uptime_alerts_waiting) or vector(0)", "legendFormat": ""}]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Checks per second",
+      "description": "A failure means that a monitored target is down, not the service itself.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "ops", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "success"},
+            "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "failure"},
+            "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(uptime_checks_total[$__rate_interval]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Delay of checks",
+      "description": "How much later than planned checks start. It grows when there are too few workers.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "s", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(uptime_schedule_delay_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(uptime_schedule_delay_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Duration of checks, p95",
+      "description": "How long the targets take to answer.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "s", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, type) (rate(uptime_check_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Workers",
+      "description": "Checks that run right now and the most that can.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "limit"},
+            "properties": [
+              {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}},
+              {"id": "custom.fillOpacity", "value": 0}
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {"refId": "A", "expr": "uptime_checks_running", "legendFormat": "running"},
+        {"refId": "B", "expr": "uptime_workers", "legendFormat": "limit"}
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Saving a check",
+      "description": "How long the database takes.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 20, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "s", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(uptime_check_save_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(uptime_check_save_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "p95"
+        }
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Errors per minute",
+      "description": "Checks that were not saved and alerts that were not sent.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 20, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "60 * rate(uptime_check_save_errors_total[$__rate_interval])",
+          "legendFormat": "not saved"
+        },
+        {
+          "refId": "B",
+          "expr": "60 * sum by (channel) (rate(uptime_alerts_total{result=\"failure\"}[$__rate_interval]))",
+          "legendFormat": "not sent to {{channel}}"
+        }
+      ],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Memory",
+      "description": "Memory that the process takes from the system.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 28, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "bytes", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [{"refId": "A", "expr": "process_resident_memory_bytes{job=\"uptime\"}", "legendFormat": "memory"}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Goroutines",
+      "description": "A number that only grows is a leak.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 28, "w": 12, "h": 8},
+      "fieldConfig": {
+        "defaults": {"unit": "short", "min": 0, "custom": {"fillOpacity": 10, "lineWidth": 2, "showPoints": "never"}},
+        "overrides": []
+      },
+      "targets": [{"refId": "A", "expr": "go_goroutines{job=\"uptime\"}", "legendFormat": "goroutines"}],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}}
+    }
+  ]
+}

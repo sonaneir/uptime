@@ -33,6 +33,10 @@ jobs:
         env:
           POSTGRES_PASSWORD: unused
           UPTIME_DOMAIN: example.com
+      - run: docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+        env:
+          POSTGRES_PASSWORD: unused
+      - run: jq empty deploy/grafana/dashboards/*.json
 
   build:
     runs-on: ubuntu-latest

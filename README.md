@@ -161,6 +161,29 @@ ssh -L 9091:127.0.0.1:9091 your-server
 | `uptime_alerts_total` | Attempts to send an alert by `channel` and `result` |
 | `uptime_alerts_waiting` | Alerts in the queue by `channel` |
 
+### Dashboard
+
+Prometheus keeps the metrics for 15 days and Grafana draws them. Both are off by default:
+
+```bash
+docker compose --profile prometheus --profile grafana up -d
+```
+
+Open <http://localhost:3000>: the dashboard is already there. It shows how many checks run, how late they start,
+how busy the workers are and what fails. Neither program has a login, so both listen only on `127.0.0.1`.
+
+Grafana needs about 300 MB of memory. On a small server run only Prometheus: add it to `.env`,
+for example `COMPOSE_PROFILES=https,prometheus`, and repeat `docker compose up -d --no-build`.
+Then start Grafana on your own computer with Docker Desktop, in a copy of this project that has an `.env`:
+
+```bash
+ssh -N -L 9090:127.0.0.1:9090 your-server
+```
+
+```bash
+UPTIME_PROMETHEUS_URL=http://host.docker.internal:9090 docker compose up -d grafana
+```
+
 ### Update
 
 ```bash

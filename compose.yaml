@@ -75,6 +75,46 @@ services:
       - 443:443
     logging: *logging
 
+  # Keeps the metrics of the service. It is off until COMPOSE_PROFILES in .env has prometheus.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [prometheus]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=1GB
+    volumes:
+      - ./deploy/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:9090:9090 # no password, never publish it to the internet
+    logging: *logging
+
+  # Shows the metrics. It can run on another computer, so it does not depend on prometheus.
+  grafana:
+    image: grafana/grafana:13.4.1
+    profiles: [grafana]
+    restart: unless-stopped
+    environment:
+      UPTIME_PROMETHEUS_URL: ${UPTIME_PROMETHEUS_URL:-http://prometheus:9090}
+      # There is no login: only this computer can open the port, and everything comes from files.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/uptime.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./deploy/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./deploy/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - 127.0.0.1:3000:3000
+    logging: *logging
+
 volumes:
   db-data:
+  prometheus-data:
   certificates:
