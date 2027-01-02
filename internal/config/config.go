@@ -19,6 +19,11 @@ type Config struct {
 	// MetricsAddr is the private address of the metrics and profiles. They are off without it.
 	MetricsAddr string `mapstructure:"metrics_addr"`
 
+	// TracesURL is where traces go, for example http://localhost:4318. Tracing is off without it.
+	// TracesShare is the part of the checks that is recorded, from 0 to 1.
+	TracesURL   string  `mapstructure:"traces_url"`
+	TracesShare float64 `mapstructure:"traces_share"`
+
 	// AdminPasswordHash comes from the command "uptime password". Without it the admin pages are off.
 	AdminPasswordHash string `mapstructure:"admin_password_hash"`
 
@@ -51,6 +56,8 @@ func Load() (Config, error) {
 	v.SetDefault("http_addr", ":8080")
 	v.SetDefault("workers", 10)
 	v.SetDefault("metrics_addr", "")
+	v.SetDefault("traces_url", "")
+	v.SetDefault("traces_share", 1)
 	v.SetDefault("admin_password_hash", "")
 	v.SetDefault("github_client_id", "")
 	v.SetDefault("github_client_secret", "")
@@ -75,6 +82,14 @@ func Load() (Config, error) {
 
 	if cfg.Workers < 1 {
 		return Config{}, fmt.Errorf("UPTIME_WORKERS must be at least 1, got %d", cfg.Workers)
+	}
+
+	if cfg.TracesURL != "" && !isWebURL(cfg.TracesURL) {
+		return Config{}, fmt.Errorf("UPTIME_TRACES_URL must be a full URL such as http://localhost:4318, got %q", cfg.TracesURL)
+	}
+
+	if !(cfg.TracesShare >= 0 && cfg.TracesShare <= 1) {
+		return Config{}, fmt.Errorf("UPTIME_TRACES_SHARE must be from 0 to 1, got %g", cfg.TracesShare)
 	}
 
 	if cfg.AdminPasswordHash != "" && !auth.IsPasswordHash(cfg.AdminPasswordHash) {

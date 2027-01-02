@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -246,4 +247,39 @@ func TestRunServesMetricsOnPrivatePort(t *testing.T) {
 
 	cancel()
 	require.NoError(t, receive(t, done, "the shutdown"))
+}
+
+func TestRunSendsLastTraces(t *testing.T) {
+	t.Parallel()
+
+	checked := make(chan struct{}, 1)
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { checked <- struct{}{} }))
+	defer target.Close()
+
+	traces := make(chan string, 10)
+	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		assert.NoError(t, err)
+		traces <- r.URL.Path + string(body)
+	}))
+	defer collector.Close()
+
+	cfg := newConfig(t)
+	cfg.TracesURL, cfg.TracesShare = collector.URL, 1
+	createMonitor(t, openStore(t, cfg), target.URL, time.Hour, 10*time.Second)
+	done := make(chan error, 1)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { done <- run(ctx, cfg, nil) }()
+
+	// Traces are sent every few seconds, so at this moment the only one is still in memory.
+	receive(t, checked, "the check")
+	cancel()
+	require.NoError(t, receive(t, done, "the shutdown"))
+
+	sent := receive(t, traces, "the traces")
+	for _, want := range []string{"/v1/traces", "check", "handle result", "save check"} {
+		assert.Contains(t, sent, want)
+	}
 }

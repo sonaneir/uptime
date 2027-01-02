@@ -22,6 +22,7 @@ import (
 	"github.com/sonaneir/uptime/internal/notify"
 	"github.com/sonaneir/uptime/internal/scheduler"
 	"github.com/sonaneir/uptime/internal/storage"
+	"github.com/sonaneir/uptime/internal/tracing"
 	"github.com/sonaneir/uptime/internal/worker"
 )
 
@@ -29,6 +30,8 @@ const (
 	// shutdownTimeout is how long running checks may take after the stop signal.
 	shutdownTimeout   = 15 * time.Second
 	readHeaderTimeout = 5 * time.Second
+	// tracesTimeout fits into the time that Docker Compose gives the service after shutdownTimeout.
+	tracesTimeout = 3 * time.Second
 )
 
 // run starts all parts of the service and blocks until ctx is cancelled and they have stopped.
@@ -54,9 +57,28 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	stats := metrics.New(cfg.Workers)
 	stats.WatchQueue(store.CountPendingNotifications)
 
-	processor, err := incident.New(ctx, stats.Store(store), monitors)
+	incidents, all := stats.Store(store), checkers(stats)
+
+	var traces *tracing.Tracing
+	if cfg.TracesURL != "" {
+		traces, err = tracing.New(ctx, cfg.TracesURL, cfg.TracesShare)
+		if err != nil {
+			return err
+		}
+		defer stopTracing(ctx, traces)
+
+		incidents = traces.Store(incidents)
+		for kind, c := range all {
+			all[kind] = traces.Checker(c)
+		}
+	}
+
+	processor, err := incident.New(ctx, incidents, monitors)
 	if err != nil {
 		return err
+	}
+	if traces != nil {
+		processor.Trace = traces.Result
 	}
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
@@ -93,7 +115,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 		defer close(jobs)
 		sched.Run(ctx)
 	})
-	wg.Go(func() { worker.New(cfg.Workers, checkers(stats)).Run(workCtx, jobs, results) })
+	wg.Go(func() { worker.New(cfg.Workers, all).Run(workCtx, jobs, results) })
 	wg.Go(func() { processor.Run(workCtx, results) })
 	wg.Go(func() { reload.run(ctx) })
 
@@ -131,6 +153,16 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	slog.Info("service stopped")
 
 	return err
+}
+
+// stopTracing sends the last traces. Losing them is not a failure of the service.
+func stopTracing(ctx context.Context, traces *tracing.Tracing) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tracesTimeout)
+	defer cancel()
+
+	if err := traces.Shutdown(ctx); err != nil {
+		slog.WarnContext(ctx, "send the last traces", "error", err)
+	}
 }
 
 // serveMetrics starts the private server. The monitoring goes on even if it fails later.
