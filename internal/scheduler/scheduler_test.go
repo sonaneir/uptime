@@ -94,3 +94,27 @@ func TestUpdate(t *testing.T) {
 		expect("changed", 20*time.Second)
 	})
 }
+
+func TestOnStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		jobs := make(chan monitor.Monitor)
+		delays := make(chan time.Duration, 2)
+
+		s := New([]monitor.Monitor{{ID: 1, Interval: 10 * time.Second}}, jobs)
+		s.OnStart = func(delay time.Duration) { delays <- delay }
+		go s.Run(t.Context())
+
+		<-jobs
+		got := <-delays
+		if got != 0 {
+			t.Errorf("delay = %q, want 0s", got)
+		}
+
+		time.Sleep(13 * time.Second)
+		<-jobs
+		got = <-delays
+		if got != 3*time.Second {
+			t.Errorf("delay = %q, want 3s", got)
+		}
+	})
+}

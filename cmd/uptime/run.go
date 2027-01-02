@@ -84,6 +84,7 @@ func run(ctx context.Context, cfg config.Config, senders map[monitor.Channel]not
 	results := make(chan monitor.CheckResult)
 
 	sched := scheduler.New(monitors, jobs)
+	sched.OnStart = stats.ScheduleDelay
 	reload := &reloader{store: store, processor: processor, scheduler: sched, changed: make(chan struct{}, 1)}
 
 	// Each part stops when the previous one closes its channel.

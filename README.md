@@ -157,6 +157,7 @@ ssh -L 9091:127.0.0.1:9091 your-server
 | `uptime_checks_running`, `uptime_workers` | Checks that run right now and the most that can |
 | `uptime_check_save_duration_seconds` | How long saving a check takes |
 | `uptime_check_save_errors_total` | Checks that were not saved |
+| `uptime_schedule_delay_seconds` | How much later than planned checks start |
 | `uptime_alerts_total` | Attempts to send an alert by `channel` and `result` |
 | `uptime_alerts_waiting` | Alerts in the queue by `channel` |
 
