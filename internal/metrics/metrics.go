@@ -23,6 +23,7 @@ type Metrics struct {
 	running      prometheus.Gauge
 	saveSeconds  prometheus.Histogram
 	saveErrors   prometheus.Counter
+	delay        prometheus.Histogram
 	alerts       *prometheus.CounterVec
 }
 
@@ -47,6 +48,10 @@ func New(workers int) *Metrics {
 		saveErrors: prometheus.NewCounter(prometheus.CounterOpts{
 			Name: "uptime_check_save_errors_total", Help: "Checks that were not saved to the database.",
 		}),
+		delay: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name: "uptime_schedule_delay_seconds", Help: "How much later than planned checks start.",
+			Buckets: []float64{0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30, 60},
+		}),
 		alerts: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "uptime_alerts_total", Help: "Attempts to send an alert by channel and result.",
 		}, []string{"channel", "result"}),
@@ -59,10 +64,15 @@ func New(workers int) *Metrics {
 
 	m.registry.MustRegister(
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		m.checks, m.checkSeconds, m.running, size, m.saveSeconds, m.saveErrors, m.alerts,
+		m.checks, m.checkSeconds, m.running, size, m.saveSeconds, m.saveErrors, m.alerts, m.delay,
 	)
 
 	return m
+}
+
+// ScheduleDelay saves how much later than planned a check started.
+func (m *Metrics) ScheduleDelay(delay time.Duration) {
+	m.delay.Observe(delay.Seconds())
 }
 
 // result returns the value of the label with this name.

@@ -10,6 +10,9 @@ import (
 
 // Scheduler sends each monitor to the jobs channel when its check is due.
 type Scheduler struct {
+	// OnStart gets the delay between the planned and the real start of a check. Set it before Run.
+	OnStart func(delay time.Duration)
+
 	queue   queue
 	jobs    chan<- monitor.Monitor
 	updates chan []monitor.Monitor
@@ -61,6 +64,10 @@ func (s *Scheduler) Run(ctx context.Context) {
 		case monitors := <-s.updates:
 			s.replace(monitors)
 		case s.jobs <- first.monitor:
+			if s.OnStart != nil {
+				s.OnStart(time.Since(first.next))
+			}
+
 			first.next = time.Now().Add(first.monitor.Interval)
 			heap.Fix(&s.queue, 0)
 		}
