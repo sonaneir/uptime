@@ -25,6 +25,9 @@ type Store interface {
 // Processor saves check results and turns them into incidents.
 // Only the goroutine of Run touches the counters, so there are no locks.
 type Processor struct {
+	// Trace surrounds the handling of every result: the function it returns is called at the end. Set it before Run.
+	Trace func(ctx context.Context, r monitor.CheckResult) (context.Context, func(error))
+
 	store   Store
 	states  map[int64]*state
 	updates chan update
@@ -38,7 +41,13 @@ type update struct {
 
 // New returns a processor whose counters are restored from the stored checks.
 func New(ctx context.Context, store Store, monitors []monitor.Monitor) (*Processor, error) {
-	p := &Processor{store: store, updates: make(chan update)}
+	p := &Processor{
+		Trace: func(ctx context.Context, _ monitor.CheckResult) (context.Context, func(error)) {
+			return ctx, func(error) {}
+		},
+		store:   store,
+		updates: make(chan update),
+	}
 	if err := p.replace(ctx, monitors); err != nil {
 		return nil, err
 	}
@@ -123,7 +132,11 @@ func (p *Processor) Run(ctx context.Context, results <-chan monitor.CheckResult)
 			}
 
 			// A database error must not stop monitoring: the next result tries again.
-			if err := p.handle(ctx, r); err != nil {
+			resultCtx, end := p.Trace(ctx, r)
+			err := p.handle(resultCtx, r)
+			end(err)
+
+			if err != nil {
 				slog.ErrorContext(ctx, "handle check result", "monitor_id", r.MonitorID, "error", err)
 			}
 		}

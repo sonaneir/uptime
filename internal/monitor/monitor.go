@@ -45,6 +45,9 @@ type CheckResult struct {
 	Duration  time.Duration
 	Success   bool
 	Reason    string
+
+	// TraceParent links the handling of the result to the trace of the check. It is empty without tracing.
+	TraceParent string
 }
 
 // Check is a saved result of a check.

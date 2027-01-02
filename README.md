@@ -212,6 +212,24 @@ ssh -N -L 9090:127.0.0.1:9090 your-server
 UPTIME_PROMETHEUS_URL=http://host.docker.internal:9090 docker compose up -d grafana
 ```
 
+### Traces
+
+A trace shows where one check spends its time: the check itself, saving it and opening an incident.
+They are off by default. To look at them with [Jaeger](https://www.jaegertracing.io), set the address in `.env`:
+
+```bash
+UPTIME_TRACES_URL=http://jaeger:4318
+```
+
+Then start both and open <http://localhost:16686>:
+
+```bash
+docker compose --profile jaeger up -d
+```
+
+With many monitors record only a part of the checks, for example `UPTIME_TRACES_SHARE=0.1`.
+Any other program that accepts OpenTelemetry traces over HTTP works too.
+
 ### Update
 
 ```bash

@@ -21,6 +21,7 @@ func TestLoadDefaults(t *testing.T) {
 		DatabaseURL: "postgres://localhost/uptime",
 		HTTPAddr:    ":8080",
 		Workers:     10,
+		TracesShare: 1,
 	}, cfg)
 }
 
@@ -43,6 +44,7 @@ func TestLoadOverrides(t *testing.T) {
 		DatabaseURL: "postgres://localhost/uptime",
 		HTTPAddr:    ":9000",
 		Workers:     25,
+		TracesShare: 1,
 
 		TelegramToken:  "123:abc",
 		TelegramChatID: "-42",
@@ -244,4 +246,26 @@ func TestLoadMetricsAddr(t *testing.T) {
 	cfg, err = Load()
 	require.NoError(t, err)
 	assert.Equal(t, "127.0.0.1:9091", cfg.MetricsAddr)
+}
+
+func TestLoadTraces(t *testing.T) {
+	t.Setenv("UPTIME_DATABASE_URL", "postgres://localhost/uptime")
+	t.Setenv("UPTIME_TRACES_URL", "http://localhost:4318")
+	t.Setenv("UPTIME_TRACES_SHARE", "0.1")
+
+	cfg, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "http://localhost:4318", cfg.TracesURL)
+	assert.InDelta(t, 0.1, cfg.TracesShare, 1e-9)
+
+	for _, share := range []string{"-0.1", "1.1", "NaN"} {
+		t.Setenv("UPTIME_TRACES_SHARE", share)
+		_, err = Load()
+		require.ErrorContains(t, err, "UPTIME_TRACES_SHARE", share)
+	}
+
+	t.Setenv("UPTIME_TRACES_SHARE", "1")
+	t.Setenv("UPTIME_TRACES_URL", "localhost:4318")
+	_, err = Load()
+	require.ErrorContains(t, err, "UPTIME_TRACES_URL")
 }

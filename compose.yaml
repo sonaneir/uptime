@@ -37,6 +37,8 @@ services:
       UPTIME_DATABASE_URL: postgres://uptime:${POSTGRES_PASSWORD}@db:5432/uptime?sslmode=disable
       UPTIME_WORKERS: ${UPTIME_WORKERS:-10}
       UPTIME_METRICS_ADDR: :9091
+      UPTIME_TRACES_URL: ${UPTIME_TRACES_URL:-}
+      UPTIME_TRACES_SHARE: ${UPTIME_TRACES_SHARE:-1}
       UPTIME_ADMIN_PASSWORD_HASH: ${UPTIME_ADMIN_PASSWORD_HASH:-}
       UPTIME_GITHUB_CLIENT_ID: ${UPTIME_GITHUB_CLIENT_ID:-}
       UPTIME_GITHUB_CLIENT_SECRET: ${UPTIME_GITHUB_CLIENT_SECRET:-}
@@ -112,6 +114,15 @@ services:
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - 127.0.0.1:3000:3000
+    logging: *logging
+
+  # Shows the traces of checks. It keeps them in memory, so they are gone after a restart.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [jaeger]
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:16686:16686 # no password, never publish it to the internet
     logging: *logging
 
 volumes:
