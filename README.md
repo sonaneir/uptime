@@ -1,12 +1,27 @@
+<div align="center">
+
+<img src="internal/httpserver/static/icon.svg" width="96" alt="uptime logo">
+
 # uptime
 
-Self-hosted uptime monitoring for websites, APIs and ports, written in Go.
-It runs checks on a schedule, opens an incident when a target goes down and sends an alert to Telegram, Slack and email.
+**Self-hosted uptime monitoring for websites, APIs and ports, written in Go.**<br>
+It checks them on a schedule, opens an incident when one goes down and alerts you in Telegram, Slack or email.
+
+<a href="https://github.com/sonaneir/uptime/actions/workflows/ci.yml"><img src="https://github.com/sonaneir/uptime/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+<a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/sonaneir/uptime?color=55657f" alt="Go version"></a>
+<a href="https://github.com/sonaneir/uptime/pkgs/container/uptime"><img src="https://img.shields.io/badge/image-amd64%20%7C%20arm64-55657f" alt="Docker image for amd64 and arm64"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-55657f" alt="MIT license"></a>
+
+[Quick start](#quick-start) · [Server](#run-on-a-server) · [Dashboard](#dashboard) · [API](#monitors) · [How it works](#how-it-works) · [Development](#development)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/status-dark.png">
-  <img alt="The status page: six services with their state, uptime and the last 30 days" src="docs/images/status-light.png">
+  <img width="880" alt="The status page: six services with their state, uptime and the last 30 days" src="docs/images/status-light.png">
 </picture>
+
+</div>
+
+An alert says what is down and why, and the next one says how long it was down:
 
 ```text
 🔴 Website is down
@@ -23,17 +38,23 @@ Address: https://example.com
 
 ## Features
 
-- **Four kinds of checks:** HTTP(S) status, TCP port, DNS record, TLS certificate expiry
-- **No false alarms:** an incident opens after several failures in a row and resolves after several successes
-- **No lost alerts:** a notification is saved in the same transaction as the incident and retried until it is delivered
-- **Independent channels:** a broken channel is retried on its own and does not delay the others
-- **Maintenance windows:** planned work sends no alerts; a target that is still down afterwards does
-- **Public status page:** the state of every monitor and its last 30 days, without addresses and error texts
-- **Admin page:** monitors, response times, incidents and maintenance in a browser, behind a password or a GitHub account
-- **HTTPS:** nginx with a free certificate that renews itself, switched on with two settings
-- **REST API:** monitors change without a restart, every request needs a token
-- **Survives restarts:** failure counters are restored from the stored checks
-- **Clean shutdown:** running checks finish and their results are saved
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Four kinds of checks</b><br><sub>HTTP(S) status, TCP port, DNS record and the expiry of a TLS certificate.</sub></td>
+    <td width="33%" valign="top"><b>No false alarms</b><br><sub>An incident opens after several failures in a row and resolves after several successes, even if the service restarts in between.</sub></td>
+    <td width="33%" valign="top"><b>No lost alerts</b><br><sub>An alert is saved together with the incident and retried until it is delivered. A broken channel does not delay the others.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Maintenance windows</b><br><sub>Planned work sends no alerts. A target that is still down afterwards does.</sub></td>
+    <td width="33%" valign="top"><b>Public status page</b><br><sub>The state of every monitor and its last 30 days, without addresses and error texts.</sub></td>
+    <td width="33%" valign="top"><b>Admin page</b><br><sub>Monitors, response times, incidents and maintenance in a browser, behind a password or a GitHub account.</sub></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>REST API and YAML</b><br><sub>Monitors change without a restart, one by one or from a file. Every request needs a token.</sub></td>
+    <td width="33%" valign="top"><b>Metrics and dashboard</b><br><sub>Prometheus metrics, a ready Grafana dashboard and Go profiles on a private port.</sub></td>
+    <td width="33%" valign="top"><b>Easy to run</b><br><sub>Docker Compose starts everything. HTTPS with a free certificate takes two settings.</sub></td>
+  </tr>
+</table>
 
 ## Quick start
 
@@ -172,6 +193,13 @@ docker compose --profile prometheus --profile grafana up -d
 Open <http://localhost:3000>: the dashboard is already there. It shows how many checks run, how late they start,
 how busy the workers are and what fails. Neither program has a login, so both listen only on `127.0.0.1`.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img alt="The Grafana dashboard: the workers were all busy and checks started late, then more workers were added and the delay went away" src="docs/images/dashboard-light.png">
+</picture>
+
+Here two workers were not enough and checks started late. With ten workers the delay went away.
+
 Grafana needs about 300 MB of memory. On a small server run only Prometheus: add it to `.env`,
 for example `COMPOSE_PROFILES=https,prometheus`, and repeat `docker compose up -d --no-build`.
 Then start Grafana on your own computer with Docker Desktop, in a copy of this project that has an `.env`:
@@ -302,6 +330,17 @@ You need Go and a running Docker: integration tests start a real PostgreSQL.
 go test -race ./...
 golangci-lint run ./...
 ```
+
+Every change goes through a pull request, and GitHub Actions checks it:
+
+```mermaid
+flowchart LR
+  pr[Pull request] --> test[Tests with the race detector] & lint[Linters] & build[Build]
+  test & lint & build --> image[Docker image<br>amd64 and arm64]
+  image -- only from main --> registry[(ghcr.io)]
+```
+
+A server then downloads the image, see [Update](#update).
 
 ## Roadmap
 
