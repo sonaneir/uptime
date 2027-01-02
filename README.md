@@ -235,7 +235,7 @@ sudo sh -c 'docker compose exec -T db pg_dump -U uptime uptime > backup.sql'
 
 ## Status page
 
-The page at `/` needs no login: http://localhost:8080 after the quick start. It shows the names of the enabled
+The page at `/` needs no login: <http://localhost:8080> after the quick start. It shows the names of the enabled
 monitors, so choose names that visitors may see. The same data is at `GET /api/v1/status`.
 Checks during maintenance are not counted in the uptime.
 
